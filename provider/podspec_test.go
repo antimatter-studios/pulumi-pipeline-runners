@@ -310,6 +310,43 @@ func TestTmpAndTheCheckoutAreSharedWithTheSidecar(t *testing.T) {
 	}
 }
 
+// A job that sets `container:` runs its steps in that container with `-v <the runner's
+// externals>:/__e`, and podman resolves the source in the sidecar's mount namespace. The runner's
+// image has the directory; the sidecar does not, so the mount was empty and every `uses:` step died
+// (`crun: executable file /__e/node24/bin/node not found`, captainsalvage 2026-12-12). The sidecar
+// mounts the same builds from the image, read-only, so nothing is copied at pod start.
+func TestJobContainersSeeTheNodeBuildsWherePodmanResolvesThem(t *testing.T) {
+	tpl := podTemplate(basePool())
+	runner, docker := container(t, tpl, "runner"), container(t, tpl, "docker")
+	if has(t, tpl, "spec", "initContainers") {
+		t.Fatalf("no copy at pod start: initContainers %v", get(t, tpl, "spec", "initContainers"))
+	}
+
+	mounts := map[string]map[string]any{}
+	for _, m := range docker["volumeMounts"].([]any) {
+		mm := m.(map[string]any)
+		mounts[mm["name"].(string)] = mm
+	}
+	m := mounts["externals"]
+	if m == nil || m["mountPath"] != "/home/runner/externals" || m["subPath"] != "home/runner/externals" || m["readOnly"] != true {
+		t.Fatalf("the sidecar does not mount the image's Node builds at /home/runner/externals: %v", m)
+	}
+
+	var vol map[string]any
+	for _, v := range get(t, tpl, "spec", "volumes").([]any) {
+		if vv := v.(map[string]any); vv["name"] == "externals" {
+			vol = vv
+		}
+	}
+	if vol == nil {
+		t.Fatal("no externals volume")
+	}
+	img, ok := vol["image"].(map[string]any)
+	if !ok || img["reference"] != runner["image"] || img["pullPolicy"] != "IfNotPresent" {
+		t.Fatalf("externals volume %v: it is the runner's image, so the bytes are the same", vol)
+	}
+}
+
 // No CPU or memory limit by default: the owner's decision, runners use whatever is free.
 func TestSizingDefaultsAndNoCPULimitUnlessAsked(t *testing.T) {
 	r := container(t, podTemplate(basePool()), "runner")["resources"].(map[string]any)
@@ -867,6 +904,11 @@ func TestToolLayersAreImageVolumesInBothContainers(t *testing.T) {
 	var found []string
 	for _, v := range get(t, tpl, "spec", "volumes").([]any) {
 		v := v.(map[string]any)
+		// The runner's own image is an image volume too (the Node builds for a `container:`
+		// job), but it is not a tool layer.
+		if !strings.HasPrefix(v["name"].(string), "tool-") {
+			continue
+		}
 		if img, ok := v["image"].(map[string]any); ok {
 			found = append(found, v["name"].(string)+"="+img["reference"].(string)+","+img["pullPolicy"].(string))
 		}
@@ -899,8 +941,10 @@ func TestToolLayersAreImageVolumesInBothContainers(t *testing.T) {
 		t.Fatalf("tool layers refused: %v", err)
 	}
 	for _, v := range get(t, podTemplate(basePool()), "spec", "volumes").([]any) {
-		if _, ok := v.(map[string]any)["image"]; ok {
-			t.Fatal("an image volume without tool layers")
+		vv := v.(map[string]any)
+		// The runner image is always an image volume (the Node builds for a job container).
+		if _, ok := vv["image"]; ok && strings.HasPrefix(vv["name"].(string), "tool-") {
+			t.Fatal("a tool layer without tool layers")
 		}
 	}
 }

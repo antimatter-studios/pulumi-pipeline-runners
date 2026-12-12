@@ -34,6 +34,11 @@ const DefaultPodmanImage = "quay.io/podman/stable:v6.1.3@sha256:1d280cfab8e4cdaa
 
 const (
 	dockerSocketDir = "/run/docker"
+	// The runner's Node builds. A job that sets `container:` runs its steps in that container with
+	// -v <this>:/__e, so podman resolves this path in the sidecar, not in the runner: without it the
+	// mount was an empty directory and every `uses:` step died (`crun: executable file
+	// /__e/node24/bin/node not found`, captainsalvage 2026-12-12).
+	externalsDir    = "/home/runner/externals"
 	hooksDir        = "/etc/arc-hooks"
 	podmanConfigDir = "/etc/arc-podman"
 	hooksConfigMap  = "arc-runner-hooks"
@@ -527,6 +532,9 @@ func podTemplate(a PoolArgs) map[string]any {
 		"volumeMounts": []any{
 			// Same path as the runner, so `docker run -v $PWD:/src` finds the checkout.
 			map[string]any{"name": "work", "mountPath": "/home/runner/_work"},
+			// Same path, from the runner's own image: podman resolves a job container's
+			// `-v /home/runner/externals:/__e` here, where the image's path is not mounted.
+			map[string]any{"name": "externals", "mountPath": externalsDir, "subPath": "home/runner/externals", "readOnly": true},
 			map[string]any{"name": "tmp", "mountPath": "/tmp"},
 			map[string]any{"name": "docker-socket", "mountPath": dockerSocketDir},
 			map[string]any{"name": "podman-config", "mountPath": podmanConfigDir, "readOnly": true},
@@ -549,6 +557,12 @@ func podTemplate(a PoolArgs) map[string]any {
 		"volumes": []any{
 			// Node-local, never network storage.
 			map[string]any{"name": "work", "emptyDir": map[string]any{"sizeLimit": orDefault(a.WorkVolumeSize, "10Gi")}},
+			// The runner image's own root, read-only (Kubernetes image volume, k3s 1.35+): the
+			// Node builds for a `container:` job's /__e, with no copy at pod start.
+			map[string]any{"name": "externals", "image": map[string]any{
+				"reference":  orDefault(a.Image, DefaultRunnerImage),
+				"pullPolicy": "IfNotPresent",
+			}},
 			map[string]any{"name": "hooks", "configMap": map[string]any{"name": hooksConfigMap, "defaultMode": 0o555}},
 			map[string]any{"name": "docker-socket", "emptyDir": map[string]any{}},
 			map[string]any{"name": "tmp", "emptyDir": map[string]any{}},
