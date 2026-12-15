@@ -149,7 +149,7 @@ export interface GithubRunnerPoolArgs {
      */
     runnerGroup?: inputs.RunnerGroupArgs;
     /**
-     * The runs-on label: <machine>-<os>-<arch>, e.g. ryzen-linux-x64.
+     * The runs-on label: <machine>-<os>-<arch>, e.g. homelab-linux-x64.
      */
     scaleSetName: string;
     /**

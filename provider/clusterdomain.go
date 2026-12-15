@@ -10,7 +10,7 @@ import (
 // crates-mirror.arc-systems.svc works only through the pod's resolv.conf search domains, and runner
 // pods use ndots:1 (podTemplate), so a dotted name is looked up as given first. glibc falls back to
 // the search domains when that fails; musl does not search a name with ndots or more dots at all. A
-// static musl binary (cargo-semver-checks from taiki-e/install-action) failed on the Ryzen with
+// static musl binary (cargo-semver-checks from taiki-e/install-action) failed on the homelab with
 // "failed to lookup address information: Name does not resolve" for the crates mirror's short name
 // while curl in the job-started hook, on glibc, reached it (2026-11-28).
 

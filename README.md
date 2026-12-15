@@ -66,10 +66,10 @@ Set `networkPolicy.gateAgentNamespace` when the agent runs elsewhere.
 
 Every runner pod's podman starts with empty image storage, so every job pulls each image it uses
 from its registry again. Docker Hub allows 100 anonymous pulls an hour per IPv4 address, which all
-of a machine's runners share; on the Ryzen at 12 runners that ran out, and jobs failed with
+of a machine's runners share; on the homelab at 12 runners that ran out, and jobs failed with
 `toomanyrequests`. `Controller.registryMirror` caches public images in the cluster, so each
 registry serves an image once and the runners pull it from the LAN, which is also faster (on the
-Ryzen a cached pull took a third to a half of a direct one).
+homelab a cached pull took a third to a half of a direct one).
 
 - **One registry container per upstream.** distribution's proxy mode takes one upstream, so the pod
   runs one distribution 3.1.2 container per entry of `upstreams` (default docker.io, ghcr.io,
@@ -158,7 +158,7 @@ rest of the results service, such as artifacts, to GitHub.
   server verifies it against `token.actions.githubusercontent.com`'s keys and keys every entry by the
   token's `repository_id` and cache scopes (the `ac` claim: the job's own ref, which it may write,
   and the refs it may read). A job cannot restore or overwrite another repository's caches, nor
-  write to another branch. On the Ryzen, repository A's cache was restored by A's other workflow,
+  write to another branch. On the homelab, repository A's cache was restored by A's other workflow,
   repository B missed the same key, B's save under that key did not change what A restored, and a
   request with no token, a garbage token or an unsigned one got 401 (2026-11-28).
 - **Storage:** SQLite and files on one volume of `size` (default `50Gi`). The server keeps finalized
@@ -209,7 +209,7 @@ the plugin is down, hung or not deployed starts containers with the kubelet's sw
 logged with the container, pod, namespace and bytes:
 
 ```
-info: create: container runner in pod arc-runners-ryzen/ryzen-linux-x64-abcde-runner-xyz: memory.swap.max 319815680 -> 1073741824 bytes (memory limit 4294967296)
+info: create: container runner in pod arc-runners-homelab/homelab-linux-x64-abcde-runner-xyz: memory.swap.max 319815680 -> 1073741824 bytes (memory limit 4294967296)
 ```
 
 The plugin runs as root in the node's user namespace, because the NRI socket is root's with mode
@@ -394,7 +394,7 @@ ARC cannot drive Gitea's runners, which speak another protocol, so `GiteaRunnerP
 
 ```ts
 new githubRunners.GiteaRunnerPool("gitea-runners", {
-    poolId: "ryzen",
+    poolId: "homelab",
     instanceUrl: "https://git.example.com",
     scope: "repo", // instance, org, user or repo
     owner: "acme",

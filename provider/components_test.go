@@ -69,7 +69,7 @@ func runPool(t *testing.T, a PoolArgs) *mocks {
 func TestPoolWithAPATAndAGroup(t *testing.T) {
 	a := basePool()
 	a.Token = stringInput("runner-pat")
-	a.RunnerGroup = &RunnerGroup{Name: "ryzen", AllowsPublicRepositories: bp(true)}
+	a.RunnerGroup = &RunnerGroup{Name: "homelab", AllowsPublicRepositories: bp(true)}
 	a.NetworkPolicy = &PoolNetworkPolicy{}
 	m := runPool(t, a)
 
@@ -90,7 +90,7 @@ func TestPoolWithAPATAndAGroup(t *testing.T) {
 	checkSecretString(t, resource.NewObjectProperty(gh.inputs), "token", "runner-pat")
 	checkCredentialPlacement(t, m, secret, gh, "runner-pat")
 	group := m.find(t, "github:index/actionsRunnerGroup:ActionsRunnerGroup", "-group")
-	if group.inputs["name"].StringValue() != "ryzen" || group.inputs["visibility"].StringValue() != "all" || !group.inputs["allowsPublicRepositories"].BoolValue() {
+	if group.inputs["name"].StringValue() != "homelab" || group.inputs["visibility"].StringValue() != "all" || !group.inputs["allowsPublicRepositories"].BoolValue() {
 		t.Fatalf("group %v", group.inputs)
 	}
 	if !strings.HasSuffix(group.provider, "::"+gh.name+"::"+gh.name+"-id") {
@@ -103,10 +103,10 @@ func TestPoolWithAPATAndAGroup(t *testing.T) {
 	}
 	release := m.find(t, "kubernetes:helm.sh/v3:Release", "-scale-set")
 	values := release.inputs["values"].ObjectValue()
-	if values["runnerGroup"].StringValue() != "ryzen" || values["githubConfigSecret"].StringValue() != "arc-github" {
+	if values["runnerGroup"].StringValue() != "homelab" || values["githubConfigSecret"].StringValue() != "arc-github" {
 		t.Fatalf("values %v", values)
 	}
-	if release.inputs["name"].StringValue() != "ryzen-linux-x64" || release.inputs["namespace"].StringValue() != "arc-runners-acme" {
+	if release.inputs["name"].StringValue() != "homelab-linux-x64" || release.inputs["namespace"].StringValue() != "arc-runners-acme" {
 		t.Fatalf("release %v", release.inputs)
 	}
 }
@@ -114,7 +114,7 @@ func TestPoolWithAPATAndAGroup(t *testing.T) {
 func TestPoolWithAGitHubAppAndAGroup(t *testing.T) {
 	a := basePool()
 	a.App = AppInput(GitHubAppArgs{AppID: pulumi.String("123"), InstallationID: pulumi.String("456"), PrivateKey: stringInput("app-key")})
-	a.RunnerGroup = &RunnerGroup{Name: "ryzen", Visibility: sp("selected")}
+	a.RunnerGroup = &RunnerGroup{Name: "homelab", Visibility: sp("selected")}
 	m := runPool(t, a)
 
 	secret := m.find(t, "kubernetes:core/v1:Secret", "-github")

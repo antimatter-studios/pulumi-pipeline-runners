@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Runner examples in the documentation, SDKs and validation messages now use the homelab name.
+
 - `GateAgent` with `manageMaxRunners` in apply mode may also create and delete AutoscalingRunnerSets in the
   runner namespaces: the `<pool>-now` scale sets runner-gate asks for when the owner starts a queued job at
   once (Start now). The agent deletes only the sets it labelled `runner-gate.antimatter-studios.com/now`.
@@ -67,7 +69,7 @@
 - **Fixed:** with `Pool.maxRunnersAgent`, a deploy no longer changes the scale set's live
   `maxRunners`. The Helm release ignored changes to `values.maxRunners`, so Pulumi kept the value from
   its state, and a deploy that changed anything else in the pool's release sent that stale value (16
-  or 12 on the Ryzen) over the agent's live one (e.g. 7) until the agent set it again. Each deploy now
+  or 12 on the homelab) over the agent's live one (e.g. 7) until the agent set it again. Each deploy now
   reads the AutoscalingRunnerSet's live `spec.maxRunners` through the pool's kubernetes provider and
   renders that value; a new scale set starts at `maxRunners`, now 1 by default with the agent. A failed
   read stops the deploy. `maxRunners` is still always in the values, since ARC reads a missing one as
@@ -95,7 +97,7 @@
   own `/usr/share/containers/seccomp.json` to `/run/arc-podman/seccomp.json` with those two calls
   allowed and every other rule as it was, and `containers.conf` names it as `seccomp_profile`. If the
   script fails, the default profile is copied there unchanged, because podman starts no container
-  when the named profile is missing. Tested on the Ryzen (k3s v1.36.3, podman 6.1.3, kernel
+  when the named profile is missing. Tested on the homelab (k3s v1.36.3, podman 6.1.3, kernel
   6.12.118): in a scratch runner pod, `docker run debian:trixie` with `bcachefs format` exited 1
   with that error before the change and 0 after it, and `io_uring_setup` stays refused (ENOSYS).
 
@@ -144,7 +146,7 @@
 
 - The default runner image now has QEMU (`qemu-system-x86` and `qemu-utils`). fs-linux-test-harness's
   `ci-setup-linux.sh` apt-installs exactly these before every KVM job, with 240 s per attempt. With
-  QEMU's recommends that was about 200 packages, and on the I/O-starved Ryzen dpkg took 207 s when
+  QEMU's recommends that was about 200 packages, and on the I/O-starved homelab dpkg took 207 s when
   it passed. When it did not, the harness cut it off, and the retries failed with `Could not get lock
   /var/lib/dpkg/lock` or `dpkg was interrupted` (rust-fs-erofs run 46193723244). With the packages
   in the image, that apt-get install finds nothing to do (1 s in the image's build check). The image
@@ -157,7 +159,7 @@
   and the Pool (default `cluster.local`). v0.7.0's `crates-mirror.arc-systems.svc` resolved only
   through the search domains, which musl does not use for a dotted name under the runner pods'
   `ndots:1`: cargo-semver-checks 0.50.0 (x86_64-unknown-linux-musl, from `taiki-e/install-action`)
-  failed on the Ryzen with `failed to lookup address information: Name does not resolve` (rust-fs-xfs
+  failed on the homelab with `failed to lookup address information: Name does not resolve` (rust-fs-xfs
   run 46193142616, rust-fs-squashfs run 46193150002), while the hook's check, curl on glibc, passed.
   Each cache's hook step now resolves the name it hands the job with a trailing dot
   (`getent ahosts <name>.`), so without search domains, and leaves cargo on crates.io, or the
@@ -168,7 +170,7 @@
   crates.io (nginx in front of index.crates.io and static.crates.io), over HTTPS with the plugin's
   own CA, so cargo gets HTTP/2. Each job's hook checks the mirror answers, then writes cargo's source
   replacement into the runner's work directory, with `registry.default = "crates-io"` so
-  `cargo publish` still goes to crates.io. On the Ryzen, `cargo fetch` of a 1011-package lockfile in
+  `cargo publish` still goes to crates.io. On the homelab, `cargo fetch` of a 1011-package lockfile in
   a job took 4.4-6.3 s through the mirror against 5.9-8.7 s from crates.io. A mirror that does not
   answer leaves cargo on crates.io.
 
@@ -182,7 +184,7 @@
 
 - The default runner image now has Ruby (with bundler and headers) and lsof. fs-linux-test-harness
   boots its VM through `ruby scripts/qemu-artifacts.rb`, which calls lsof, and its smoke jobs on
-  the Ryzen pools failed with `ruby: command not found` (run 46160731557). The image also gains
+  the homelab pools failed with `ruby: command not found` (run 46160731557). The image also gains
   the other CLI tools GitHub's ubuntu-24.04 image has and CI scripts call without installing:
   `python` (python-is-python3), `nc`, `ip`, `ping`, `dig`, `sqlite3`, `tree`, `bc`, `time`, `fuser`,
   `envsubst`, the autotools, bison, flex, m4, lz4, pigz, 7z, parallel, fakeroot, pipx and
@@ -197,7 +199,7 @@
 - `Controller.registryMirror`: a pull-through cache in the cluster for public registries (docker.io,
   ghcr.io and quay.io by default; `upstreams`), and `Pool.registryMirror` to pull through it. Each
   runner pod's podman starts with empty storage, so every job pulled its images again, and a
-  machine's runners share one IPv4 address and Docker Hub's 100 anonymous pulls an hour. On the Ryzen
+  machine's runners share one IPv4 address and Docker Hub's 100 anonymous pulls an hour. On the homelab
   at 12 runners the quota ran out (`ratelimit-remaining: 0;w=3600`): podman's pull got
   `toomanyrequests` and rest-mail's E2E jobs failed at the next step with `image not known`. With the
   mirror each registry serves an image once, and cached pulls are faster. Anonymous only; items
@@ -236,7 +238,7 @@
   them, failed with `gh: command not found`. A pool that sets its own `image` is unaffected.
 - The podman sidecar removes inherited default POSIX ACLs from its storage, `/home/runner/_work`
   and `/tmp` before podman starts. A default ACL makes the kernel ignore the creator's umask, so on a
-  node whose k3s data sits under one (the Ryzen's `/mnt/storage`), files and sockets in job
+  node whose k3s data sits under one (the homelab's `/mnt/storage`), files and sockets in job
   containers lost permission bits they asked for: dovecot's 0666 login socket came out 0664 and
   refused every IMAP client. Nodes without default ACLs are unchanged.
 

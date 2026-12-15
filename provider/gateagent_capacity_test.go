@@ -80,14 +80,14 @@ func TestGateAgentPatchesScaleSetsOnlyInRunnerNamespacesWhenItManagesMaxRunners(
 	for _, manage := range []*bool{nil, bp(false)} {
 		a := testGateAgentArgs()
 		a.ManageMaxRunners = manage
-		got := grants(t, runGateAgent(t, a).find(t, rbacPrefix+"Role", "-runner-arc-runners-ryzen-role"))
+		got := grants(t, runGateAgent(t, a).find(t, rbacPrefix+"Role", "-runner-arc-runners-homelab-role"))
 		if !reflect.DeepEqual(got, readOnly) {
 			t.Fatalf("manageMaxRunners %v: runner rules %v, want only %v", manage, got, readOnly)
 		}
 	}
 	a := testGateAgentArgs()
 	a.ListenerNamespace = pulumi.StringPtr("listeners")
-	runnerNamespaces := []string{"arc-runners-ryzen", "arc-runners-acme"}
+	runnerNamespaces := []string{"arc-runners-homelab", "arc-runners-acme"}
 	a.RunnerNamespaces = pulumi.ToStringArray(runnerNamespaces)
 	a.ManageMaxRunners = bp(true)
 	a.Probe = &GateAgentProbe{Enabled: bp(true)}
@@ -190,11 +190,11 @@ func TestTheProbeRunsOnEveryNodeInDryRunWithItsSettings(t *testing.T) {
 			}
 		}
 	}
-	got := grants(t, m.find(t, rbacPrefix+"Role", "-runner-arc-runners-ryzen-role"))
+	got := grants(t, m.find(t, rbacPrefix+"Role", "-runner-arc-runners-homelab-role"))
 	if got[len(got)-1] != "actions.github.com/autoscalingrunnersets:list" {
 		t.Fatalf("agent runner rules %v", got)
 	}
-	if got := grants(t, m.find(t, rbacPrefix+"Role", "-probe-runner-arc-runners-ryzen-role")); !reflect.DeepEqual(got, []string{"/pods:list"}) {
+	if got := grants(t, m.find(t, rbacPrefix+"Role", "-probe-runner-arc-runners-homelab-role")); !reflect.DeepEqual(got, []string{"/pods:list"}) {
 		t.Fatalf("probe runner rules %v", got)
 	}
 }
@@ -203,7 +203,7 @@ func TestTheProbeDeletesRunnerPodsOnlyWithEvictOn(t *testing.T) {
 	a := testGateAgentArgs()
 	a.Probe = &GateAgentProbe{Enabled: bp(true), Evict: sp("on")}
 	m := runGateAgent(t, a)
-	if got := grants(t, m.find(t, rbacPrefix+"Role", "-probe-runner-arc-runners-ryzen-role")); !reflect.DeepEqual(got, []string{"/pods:list", "/pods:delete"}) {
+	if got := grants(t, m.find(t, rbacPrefix+"Role", "-probe-runner-arc-runners-homelab-role")); !reflect.DeepEqual(got, []string{"/pods:list", "/pods:delete"}) {
 		t.Fatalf("probe runner rules %v", got)
 	}
 	if got := grants(t, m.find(t, rbacPrefix+"Role", "-probe-listener-role")); !reflect.DeepEqual(got, []string{"/pods:list"}) {
@@ -271,7 +271,7 @@ func TestTheAgentPatchesScaleSetsOnlyInApplyMode(t *testing.T) {
 		a.MaxRunnersMode = sp(mode)
 		a.Probe = &GateAgentProbe{Enabled: bp(true)}
 		m := runGateAgent(t, a)
-		got := grants(t, m.find(t, rbacPrefix+"Role", "-runner-arc-runners-ryzen-role"))
+		got := grants(t, m.find(t, rbacPrefix+"Role", "-runner-arc-runners-homelab-role"))
 		if got[len(got)-1] != want {
 			t.Errorf("%s: agent runner rules %v, want %s last", mode, got, want)
 		}

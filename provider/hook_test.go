@@ -150,7 +150,7 @@ func runClaimHook(t *testing.T, gate, payload, log string) (string, error) {
 	cmd.Env = append(os.Environ(), "NO_PROXY=127.0.0.1", "no_proxy=127.0.0.1", "RUNNER_GATE_URL="+gate,
 		"GITHUB_EVENT_PATH="+event, "GITHUB_EVENT_NAME=pull_request", "GITHUB_REPOSITORY=x/y",
 		"GITHUB_REPOSITORY_OWNER=x", "GITHUB_RUN_ID=42", "GITHUB_RUN_ATTEMPT=1", "GITHUB_JOB=unit",
-		"RUNNER_NAME=ryzen-abc", "GITHUB_WORKFLOW_REF=x/y/.github/workflows/ci.yml@refs/pull/7/merge")
+		"RUNNER_NAME=homelab-abc", "GITHUB_WORKFLOW_REF=x/y/.github/workflows/ci.yml@refs/pull/7/merge")
 	out, err := cmd.CombinedOutput()
 	return string(out), err
 }
@@ -164,9 +164,9 @@ func TestJobStartedClaimsBetweenTheForkCheckAndThePoolScript(t *testing.T) {
 		name, payload, answer, log, says string
 		fails                            bool
 	}{
-		{"claimed", own, "ok", "claim /claim?attempt=1&job=unit&org=x&repo=x%2Fy&run=42&runner=ryzen-abc&workflow=ci.yml\ncustom\n", "reservation claimed", false},
+		{"claimed", own, "ok", "claim /claim?attempt=1&job=unit&org=x&repo=x%2Fy&run=42&runner=homelab-abc&workflow=ci.yml\ncustom\n", "reservation claimed", false},
 		{"refused fork", fork, "ok", "", "refuses jobs from forks", true},
-		{"expired reservation", own, "expired 37 120", "claim /claim?attempt=1&job=unit&org=x&repo=x%2Fy&run=42&runner=ryzen-abc&workflow=ci.yml\n", "reservation expired", true},
+		{"expired reservation", own, "expired 37 120", "claim /claim?attempt=1&job=unit&org=x&repo=x%2Fy&run=42&runner=homelab-abc&workflow=ci.yml\n", "reservation expired", true},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -222,13 +222,13 @@ func TestGateClaimNamesTheRepoRunnerAndWorkflow(t *testing.T) {
 			cmd := exec.Command("sh", script)
 			cmd.Env = []string{"PATH=" + os.Getenv("PATH"), "NO_PROXY=127.0.0.1", "no_proxy=127.0.0.1",
 				"RUNNER_GATE_URL=" + server.URL, "GITHUB_REPOSITORY=x/y", "GITHUB_REPOSITORY_OWNER=x",
-				"GITHUB_RUN_ID=42", "GITHUB_RUN_ATTEMPT=1", "GITHUB_JOB=unit", "RUNNER_NAME=ryzen-abc",
+				"GITHUB_RUN_ID=42", "GITHUB_RUN_ATTEMPT=1", "GITHUB_JOB=unit", "RUNNER_NAME=homelab-abc",
 				"GITHUB_WORKFLOW_REF=" + c.ref}
 			if out, err := cmd.CombinedOutput(); err != nil || !strings.Contains(string(out), "reservation claimed") {
 				t.Fatalf("err %v: %s", err, out)
 			}
 			want := map[string]string{"org": "x", "run": "42", "attempt": "1", "job": "unit",
-				"repo": "x/y", "runner": "ryzen-abc", "workflow": c.want}
+				"repo": "x/y", "runner": "homelab-abc", "workflow": c.want}
 			if len(got) != len(want) {
 				t.Fatalf("claim sent %v, want %v", got, want)
 			}

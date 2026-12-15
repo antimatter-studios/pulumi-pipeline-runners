@@ -218,7 +218,7 @@ type NetworkAllow struct {
 func (a *PoolArgs) Annotate(an infer.Annotator) {
 	an.Describe(&a.ID, "A DNS-safe key for the pool; its runners live in namespace arc-runners-<poolId>.")
 	an.Describe(&a.ConfigURL, "https://github.com/<org>, or a repository URL for repository runners.")
-	an.Describe(&a.ScaleSetName, "The runs-on label: <machine>-<os>-<arch>, e.g. ryzen-linux-x64.")
+	an.Describe(&a.ScaleSetName, "The runs-on label: <machine>-<os>-<arch>, e.g. homelab-linux-x64.")
 	an.Describe(&a.App, "Recommended GitHub App credential for ARC and the optional runner group. Set exactly one of app or token. For runner group management, the App needs organisation Self-hosted runners: write.")
 	an.Describe(&a.Token, "Alternative fine-grained PAT for ARC and the optional runner group. Set exactly one of app or token. For ARC, grant Self-hosted runners read and write, and repository Administration read.")
 	an.Describe(&a.RunnerGroup, "The organisation's runner group the runners join, created with the pool's GitHub App or PAT. Requires an organisation configUrl.")
