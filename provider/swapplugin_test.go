@@ -148,14 +148,14 @@ func TestControllerSwapPluginDaemonSet(t *testing.T) {
 func TestControllerSwapPluginNodeSelectorAndPriorityClass(t *testing.T) {
 	m := runController(t, ControllerArgs{SwapPlugin: &SwapPlugin{
 		Image:             testSwapImage,
-		NodeSelector:      map[string]string{"kubernetes.io/hostname": "ryzen"},
+		NodeSelector:      map[string]string{"kubernetes.io/hostname": "homelab"},
 		PriorityClassName: sp("runners-high"),
 	}})
 	pod := m.find(t, "kubernetes:apps/v1:DaemonSet", "-"+swapPluginName).inputs["spec"].ObjectValue()["template"].ObjectValue()["spec"].ObjectValue()
 	if pod["priorityClassName"].StringValue() != "runners-high" {
 		t.Fatalf("priority class %v", pod["priorityClassName"])
 	}
-	if sel := pod["nodeSelector"].ObjectValue(); len(sel) != 1 || sel["kubernetes.io/hostname"].StringValue() != "ryzen" {
+	if sel := pod["nodeSelector"].ObjectValue(); len(sel) != 1 || sel["kubernetes.io/hostname"].StringValue() != "homelab" {
 		t.Fatalf("node selector %v", sel)
 	}
 }

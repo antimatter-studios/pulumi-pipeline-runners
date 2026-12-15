@@ -25,7 +25,7 @@ import (
 // (`ruby: command not found` in fs-linux-test-harness run 46160731557), and the rest of the CLI
 // tools GitHub's ubuntu-24.04 image has and CI scripts call without installing. f8eda1f
 // (actions-runner-image#12) adds qemu-system-x86 and qemu-utils, which the harness's
-// ci-setup-linux.sh apt-installs before every KVM job: on the I/O-starved Ryzen that dpkg run
+// ci-setup-linux.sh apt-installs before every KVM job: on the I/O-starved homelab that dpkg run
 // outlasted its 240 s limit and left dpkg locked or interrupted (rust-fs-erofs run 46193723244).
 const DefaultRunnerImage = "ghcr.io/antimatter-studios/actions-runner:2.338.2-f8eda1f@sha256:45cd08946393074174d4b8117ea050887f20927c94c93787cf1d8a90f5394567"
 
@@ -94,7 +94,7 @@ exec /usr/bin/crun "$@"
 // top-down, so a directory made after the walk passed its parent inherits nothing.
 //
 // A directory with a default ACL hands it to everything created in it, and then the kernel ignores
-// the creator's umask. On the Ryzen, k3s keeps its data (container layers and emptyDirs) under
+// the creator's umask. On the homelab, k3s keeps its data (container layers and emptyDirs) under
 // /mnt/storage, whose default ACL gives other r-x only, so every file a job's containers made lost
 // other-write whatever mode was asked for. Dovecot binds its login socket 0666 for the unprivileged
 // imap-login; it came out 0664 and every IMAP client got "connect(login) ... Permission denied",
@@ -834,8 +834,8 @@ func intOr(v *int, d int) int {
 var (
 	poolIDPattern    = regexp.MustCompile(`^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$`)
 	configURLPattern = regexp.MustCompile(`^https://github\.com/[A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)?$`)
-	// <machine>-<os>-<arch>, e.g. ryzen-linux-x64, optionally with the role -merge: a pool for merge_group
-	// jobs beside the shared one, which the runner-gate serves first (ryzen-linux-x64-merge).
+	// <machine>-<os>-<arch>, e.g. homelab-linux-x64, optionally with the role -merge: a pool for merge_group
+	// jobs beside the shared one, which the runner-gate serves first (homelab-linux-x64-merge).
 	scaleSetPattern = regexp.MustCompile(`^[a-z0-9]+(?:-[a-z0-9]+)*-(?:linux|windows|macos)-(?:x64|arm64)(?:-merge)?$`)
 )
 
@@ -848,7 +848,7 @@ func checkPool(a PoolArgs) error {
 		return fmt.Errorf("pool %s: configUrl %q must be a GitHub organisation or repository URL", a.ID, a.ConfigURL)
 	}
 	if !scaleSetPattern.MatchString(a.ScaleSetName) {
-		return fmt.Errorf("pool %s: scaleSetName %q must be <machine>-<os>-<arch>, e.g. ryzen-linux-x64, or that with -merge", a.ID, a.ScaleSetName)
+		return fmt.Errorf("pool %s: scaleSetName %q must be <machine>-<os>-<arch>, e.g. homelab-linux-x64, or that with -merge", a.ID, a.ScaleSetName)
 	}
 	if err := checkClusterDomain(a.ClusterDomain); err != nil {
 		return fmt.Errorf("pool %s: %w", a.ID, err)

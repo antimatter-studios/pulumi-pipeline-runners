@@ -67,6 +67,6 @@ func options(api string) infer.Options {
 // fixedName goes on every ConfigMap and Secret the plugin names itself. pulumi-kubernetes replaces a
 // ConfigMap or Secret whose data changes, creating the new one before deleting the old, and with a
 // fixed name the create fails: pipeline-runners v0.6.0's new registries-mirror.conf previewed as
-// 'configmaps "arc-runner-podman" already exists' on the Ryzen. Deleting first leaves a moment without
+// 'configmaps "arc-runner-podman" already exists' on the homelab. Deleting first leaves a moment without
 // the object, which a pod starting in it waits out.
 var fixedName = pulumi.DeleteBeforeReplace(true)

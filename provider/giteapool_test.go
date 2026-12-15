@@ -13,7 +13,7 @@ import (
 
 func baseGiteaPool() GiteaRunnerPoolArgs {
 	return GiteaRunnerPoolArgs{
-		ID:                "ryzen",
+		ID:                "homelab",
 		InstanceURL:       "https://git.example.com",
 		Scope:             "repo",
 		Owner:             sp("acme"),
@@ -61,7 +61,7 @@ func TestCheckGiteaPool(t *testing.T) {
 		change func(a *GiteaRunnerPoolArgs)
 		want   string
 	}{
-		"bad poolId":         {func(a *GiteaRunnerPoolArgs) { a.ID = "Ryzen_1" }, "poolId"},
+		"bad poolId":         {func(a *GiteaRunnerPoolArgs) { a.ID = "Homelab_1" }, "poolId"},
 		"no instance":        {func(a *GiteaRunnerPoolArgs) { a.InstanceURL = "" }, "instanceUrl"},
 		"not a URL":          {func(a *GiteaRunnerPoolArgs) { a.InstanceURL = "git.example.com" }, "instanceUrl"},
 		"URL with a token":   {func(a *GiteaRunnerPoolArgs) { a.InstanceURL = "https://u:p@git.example.com" }, "instanceUrl"},
@@ -443,7 +443,7 @@ func TestGiteaPodResourcesAndScheduling(t *testing.T) {
 	a.EngineResources = &GiteaContainerResources{CPULimit: sp("2"), MemoryRequest: sp("1Gi"), MemoryLimit: sp("4Gi")}
 	a.EngineStorageSize = sp("50Gi")
 	a.PriorityClassName = sp("ci-low")
-	a.NodeSelector = map[string]string{"kubernetes.io/hostname": "ryzen"}
+	a.NodeSelector = map[string]string{"kubernetes.io/hostname": "homelab"}
 	tpl = giteaPod(t, a)
 	runner, engine := container(t, tpl, "runner"), container(t, tpl, "engine")
 	for _, c := range []struct {
@@ -461,7 +461,7 @@ func TestGiteaPodResourcesAndScheduling(t *testing.T) {
 			t.Errorf("%v %v = %v, want %s", c.c["name"], c.path, got, c.want)
 		}
 	}
-	if get(t, tpl, "spec", "priorityClassName") != "ci-low" || get(t, tpl, "spec", "nodeSelector", "kubernetes.io/hostname") != "ryzen" {
+	if get(t, tpl, "spec", "priorityClassName") != "ci-low" || get(t, tpl, "spec", "nodeSelector", "kubernetes.io/hostname") != "homelab" {
 		t.Errorf("scheduling %v", tpl["spec"])
 	}
 }
@@ -474,8 +474,8 @@ func TestGiteaPodsSpreadHardAcrossHosts(t *testing.T) {
 		t.Errorf("spread %v", c)
 	}
 	// Only this pool's runners count, or one pool would push another off a node.
-	if get(t, c, "labelSelector", "matchLabels", "app.kubernetes.io/instance") != "ryzen" ||
-		get(t, tpl, "metadata", "labels", "app.kubernetes.io/instance") != "ryzen" {
+	if get(t, c, "labelSelector", "matchLabels", "app.kubernetes.io/instance") != "homelab" ||
+		get(t, tpl, "metadata", "labels", "app.kubernetes.io/instance") != "homelab" {
 		t.Errorf("selector %v", c["labelSelector"])
 	}
 	if has(t, tpl, "spec", "affinity") {
@@ -612,7 +612,7 @@ func TestGiteaRunnerPool(t *testing.T) {
 	m := runGiteaPool(t, a)
 
 	ns := m.find(t, "kubernetes:core/v1:Namespace", "-ns")
-	if obj(ns.inputs["metadata"])["name"].StringValue() != "gitea-runners-ryzen" {
+	if obj(ns.inputs["metadata"])["name"].StringValue() != "gitea-runners-homelab" {
 		t.Fatalf("namespace %v", ns.inputs)
 	}
 	secret := m.find(t, "kubernetes:core/v1:Secret", "-registration")
@@ -628,7 +628,7 @@ func TestGiteaRunnerPool(t *testing.T) {
 
 	sts := m.find(t, "kubernetes:apps/v1:StatefulSet", "-runner")
 	meta := obj(sts.inputs["metadata"])
-	if meta["name"].StringValue() != "ryzen" || meta["namespace"].StringValue() != "gitea-runners-ryzen" {
+	if meta["name"].StringValue() != "homelab" || meta["namespace"].StringValue() != "gitea-runners-homelab" {
 		t.Fatalf("metadata %v", meta)
 	}
 	spec := obj(sts.inputs["spec"])
@@ -755,7 +755,7 @@ func TestGiteaRunnerPoolNetworkPolicy(t *testing.T) {
 	m := runGiteaPool(t, a)
 	policy := m.find(t, "kubernetes:networking.k8s.io/v1:NetworkPolicy", "-egress")
 	meta := obj(policy.inputs["metadata"])
-	if meta["name"].StringValue() != "runners-egress" || meta["namespace"].StringValue() != "gitea-runners-ryzen" {
+	if meta["name"].StringValue() != "runners-egress" || meta["namespace"].StringValue() != "gitea-runners-homelab" {
 		t.Fatalf("metadata %v", meta)
 	}
 	spec := obj(policy.inputs["spec"])

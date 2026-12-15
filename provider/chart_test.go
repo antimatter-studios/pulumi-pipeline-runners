@@ -24,8 +24,8 @@ func TestTheChartKeepsThePodAsWritten(t *testing.T) {
 	a.SupplementalGroups = []int{993}
 	a.TopologySpread = bp(true)
 	a.Slots = &PoolSlots{Enabled: bp(true)}
-	set := renderScaleSet(t, a, "ryzen")
-	if get(t, set, "spec", "runnerGroup") != "ryzen" || get(t, set, "spec", "maxRunners") != float64(4) {
+	set := renderScaleSet(t, a, "homelab")
+	if get(t, set, "spec", "runnerGroup") != "homelab" || get(t, set, "spec", "maxRunners") != float64(4) {
 		t.Fatalf("spec %v", set["spec"])
 	}
 	pod := get(t, set, "spec", "template").(map[string]any)
@@ -241,7 +241,7 @@ func TestTheChartMarksTheScaleSetAsTheAgents(t *testing.T) {
 	a := basePool()
 	a.MaxRunners = ip(6)
 	a.MaxRunnersAgent = &PoolMaxRunnersAgent{Enabled: bp(true)}
-	set := renderScaleSet(t, a, "ryzen")
+	set := renderScaleSet(t, a, "homelab")
 	if get(t, set, "spec", "maxRunners") != float64(6) {
 		t.Fatalf("maxRunners %v, want the start value 6", get(t, set, "spec", "maxRunners"))
 	}

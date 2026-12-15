@@ -19,7 +19,7 @@ import (
 
 // Every runner pod's podman sidecar starts with empty image storage, so every job pulls each image it
 // uses from its registry again. Docker Hub allows anonymous clients 100 pulls an hour per IPv4
-// address, and a whole machine's runners share one address. On 2026-11-28 the Ryzen went from 4
+// address, and a whole machine's runners share one address. On 2026-11-28 the homelab went from 4
 // runners to 12, the quota ran out (ratelimit-remaining: 0;w=3600), and every rest-mail E2E job
 // failed: podman's pull got "toomanyrequests" and the job's next step "image not known". The
 // registry mirror is a pull-through cache in the cluster: each upstream serves an image once, and the

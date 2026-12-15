@@ -25,7 +25,7 @@ func testGateAgentArgs() GateAgentArgs {
 		Cluster:          pulumi.String("homelab"),
 		Token:            pulumi.String(testGateAgentToken),
 		Image:            pulumi.String(testGateAgentImage),
-		RunnerNamespaces: pulumi.ToStringArray([]string{"arc-runners-ryzen"}),
+		RunnerNamespaces: pulumi.ToStringArray([]string{"arc-runners-homelab"}),
 		ImagePull: GateAgentImagePullArgs{
 			Username: pulumi.String("agent"),
 			Password: pulumi.String(testGateAgentPassword),
@@ -130,7 +130,7 @@ func TestGateAgent(t *testing.T) {
 	a.Namespace = pulumi.StringPtr("gate")
 	a.GateURL = pulumi.StringPtr("https://gate.example")
 	a.ListenerNamespace = pulumi.StringPtr("listeners")
-	a.RunnerNamespaces = pulumi.ToStringArray([]string{"arc-runners-ryzen", "listeners", "arc-runners-ryzen"})
+	a.RunnerNamespaces = pulumi.ToStringArray([]string{"arc-runners-homelab", "listeners", "arc-runners-homelab"})
 	a.Interval = sp("10s")
 
 	m := &mocks{}
@@ -271,7 +271,7 @@ func checkGateAgentRBAC(t *testing.T, m *mocks) {
 		rules                         []string
 	}{
 		{"listener", "runner-gate-agent-listener", "listeners", "Role", []string{"/pods"}},
-		{"runner-arc-runners-ryzen", "runner-gate-agent-runner", "arc-runners-ryzen", "Role", []string{"/pods", "metrics.k8s.io/pods", "actions.github.com/ephemeralrunners"}},
+		{"runner-arc-runners-homelab", "runner-gate-agent-runner", "arc-runners-homelab", "Role", []string{"/pods", "metrics.k8s.io/pods", "actions.github.com/ephemeralrunners"}},
 		{"runner-listeners", "runner-gate-agent-runner", "listeners", "Role", []string{"/pods", "metrics.k8s.io/pods", "actions.github.com/ephemeralrunners"}},
 		{"node", "runner-gate-agent", "", "ClusterRole", []string{"/nodes", "metrics.k8s.io/nodes"}},
 	} {

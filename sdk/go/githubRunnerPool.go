@@ -102,7 +102,7 @@ type githubRunnerPoolArgs struct {
 	RegistryMirror *PoolRegistryMirror `pulumi:"registryMirror"`
 	// The organisation's runner group the runners join, created with the pool's GitHub App or PAT. Requires an organisation configUrl.
 	RunnerGroup *RunnerGroup `pulumi:"runnerGroup"`
-	// The runs-on label: <machine>-<os>-<arch>, e.g. ryzen-linux-x64.
+	// The runs-on label: <machine>-<os>-<arch>, e.g. homelab-linux-x64.
 	ScaleSetName string `pulumi:"scaleSetName"`
 	// Take one of the node's runner slots per runner pod, so runners are placed only where the node's load leaves room. Off unless enabled.
 	Slots *PoolSlots `pulumi:"slots"`
@@ -185,7 +185,7 @@ type GithubRunnerPoolArgs struct {
 	RegistryMirror *PoolRegistryMirrorArgs
 	// The organisation's runner group the runners join, created with the pool's GitHub App or PAT. Requires an organisation configUrl.
 	RunnerGroup *RunnerGroupArgs
-	// The runs-on label: <machine>-<os>-<arch>, e.g. ryzen-linux-x64.
+	// The runs-on label: <machine>-<os>-<arch>, e.g. homelab-linux-x64.
 	ScaleSetName string
 	// Take one of the node's runner slots per runner pod, so runners are placed only where the node's load leaves room. Off unless enabled.
 	Slots *PoolSlotsArgs

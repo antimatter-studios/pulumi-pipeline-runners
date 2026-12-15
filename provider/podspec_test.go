@@ -21,7 +21,7 @@ func bp(b bool) *bool     { return &b }
 func ip(i int) *int       { return &i }
 
 func basePool() PoolArgs {
-	return PoolArgs{ID: "acme", ConfigURL: "https://github.com/acme", ScaleSetName: "ryzen-linux-x64"}
+	return PoolArgs{ID: "acme", ConfigURL: "https://github.com/acme", ScaleSetName: "homelab-linux-x64"}
 }
 
 // get walks a decoded tree by keys and indexes, failing the test where the path does not exist.
@@ -202,7 +202,7 @@ func TestThePodmanConfigStripsOomScoreAdjAndUsesNoCgroups(t *testing.T) {
 	}
 }
 
-// On the Ryzen, k3s keeps container layers and emptyDirs under a directory with a default ACL of
+// On the homelab, k3s keeps container layers and emptyDirs under a directory with a default ACL of
 // other r-x, and a socket dovecot binds 0666 came out 0664 (rest-mail e2e, 2026-11-28). The sidecar
 // strips that ACL before podman starts, and after it a new file keeps the mode its creator asked for.
 func TestTheSidecarStripsInheritedDefaultACLsBeforePodman(t *testing.T) {
@@ -555,7 +555,7 @@ func TestCheckPool(t *testing.T) {
 		"App": ok,
 		"PAT": {ID: ok.ID, ConfigURL: ok.ConfigURL, ScaleSetName: ok.ScaleSetName, Token: stringInput("t")},
 	} {
-		credential.RunnerGroup = &RunnerGroup{Name: "ryzen"}
+		credential.RunnerGroup = &RunnerGroup{Name: "homelab"}
 		if err := checkPool(credential); err != nil {
 			t.Errorf("runner group with %s: %v", name, err)
 		}
@@ -566,13 +566,13 @@ func TestCheckPool(t *testing.T) {
 		"bad id":                 func(a *PoolArgs) { a.ID = "Acme_Runners" },
 		"bad url":                func(a *PoolArgs) { a.ConfigURL = "https://gitlab.com/acme" },
 		"label without machine":  func(a *PoolArgs) { a.ScaleSetName = "linux-x64" },
-		"antimatter-style label": func(a *PoolArgs) { a.ScaleSetName = "ryzen-linux-x64-kvm" },
+		"antimatter-style label": func(a *PoolArgs) { a.ScaleSetName = "homelab-linux-x64-kvm" },
 		"max below min":          func(a *PoolArgs) { a.MinRunners, a.MaxRunners = ip(3), ip(2) },
 		"group without a credential": func(a *PoolArgs) {
-			a.App, a.RunnerGroup = nil, &RunnerGroup{Name: "ryzen"}
+			a.App, a.RunnerGroup = nil, &RunnerGroup{Name: "homelab"}
 		},
 		"group with a repository URL": func(a *PoolArgs) {
-			a.ConfigURL, a.RunnerGroup = "https://github.com/acme/repo", &RunnerGroup{Name: "ryzen"}
+			a.ConfigURL, a.RunnerGroup = "https://github.com/acme/repo", &RunnerGroup{Name: "homelab"}
 		},
 		"reserved hook file": func(a *PoolArgs) { a.Hook = &PoolHook{Files: map[string]string{"custom.sh": ""}} },
 		"agent start below minRunners": func(a *PoolArgs) {
@@ -608,7 +608,7 @@ func TestCheckPool(t *testing.T) {
 	if err := checkPool(withSlots); err != nil {
 		t.Errorf("default slot resource refused: %v", err)
 	}
-	for _, label := range []string{"ryzen-linux-x64", "vps-linux-x64", "macbook-macos-arm64", "ryzen-windows-arm64", "antimatter-vps-linux-x64"} {
+	for _, label := range []string{"homelab-linux-x64", "vps-linux-x64", "macbook-macos-arm64", "homelab-windows-arm64", "antimatter-vps-linux-x64"} {
 		a := ok
 		a.ScaleSetName = label
 		if err := checkPool(a); err != nil {
@@ -727,9 +727,9 @@ func TestCheckGateClaim(t *testing.T) {
 func TestScaleSetValues(t *testing.T) {
 	a := basePool()
 	a.MaxRunners = ip(4)
-	v := scaleSetValues(a, "arc-github", "ryzen")
+	v := scaleSetValues(a, "arc-github", "homelab")
 	if v["githubConfigUrl"] != "https://github.com/acme" || v["githubConfigSecret"] != "arc-github" ||
-		v["runnerScaleSetName"] != "ryzen-linux-x64" || v["runnerGroup"] != "ryzen" || v["minRunners"] != 0 || v["maxRunners"] != 4 {
+		v["runnerScaleSetName"] != "homelab-linux-x64" || v["runnerGroup"] != "homelab" || v["minRunners"] != 0 || v["maxRunners"] != 4 {
 		t.Fatalf("values %v", v)
 	}
 	if _, ok := scaleSetValues(basePool(), "s", "")["runnerGroup"]; ok {
@@ -886,8 +886,8 @@ func TestPriorityClassIsOptional(t *testing.T) {
 
 func TestAMergePoolNameIsAccepted(t *testing.T) {
 	for name, ok := range map[string]bool{
-		"ryzen-linux-x64": true, "ryzen-linux-x64-merge": true, "vps-s2-linux-x64": true, "ryzen-windows-x64-merge": true,
-		"ryzen-linux-x64-pr": false, "ryzen-linux": false, "ryzen-linux-x64-merge-merge": false,
+		"homelab-linux-x64": true, "homelab-linux-x64-merge": true, "vps-s2-linux-x64": true, "homelab-windows-x64-merge": true,
+		"homelab-linux-x64-pr": false, "homelab-linux": false, "homelab-linux-x64-merge-merge": false,
 	} {
 		if got := scaleSetPattern.MatchString(name); got != ok {
 			t.Errorf("%s: %t, want %t", name, got, ok)

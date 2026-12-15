@@ -159,9 +159,9 @@ func TestPoolTakesOutputs(t *testing.T) {
 			m, _ := construct(t, "GithubRunnerPool", map[string]property.Value{
 				"poolId":       str("acme"),
 				"configUrl":    str("https://github.com/acme"),
-				"scaleSetName": str("ryzen-linux-x64"),
+				"scaleSetName": str("homelab-linux-x64"),
 				"app":          app,
-				"runnerGroup":  property.New(map[string]property.Value{"name": str("ryzen")}),
+				"runnerGroup":  property.New(map[string]property.Value{"name": str("homelab")}),
 				"hook": property.New(map[string]property.Value{
 					// GateAgent.claimUrl, an Output of another component.
 					"env": property.New(map[string]property.Value{"RUNNER_GATE_URL": fromUpstream(str("http://runner-gate-agent.arc-systems.svc:8080"))}),
@@ -192,7 +192,7 @@ func TestPoolTakesASecretToken(t *testing.T) {
 	m, _ := construct(t, "GithubRunnerPool", map[string]property.Value{
 		"poolId":       str("acme"),
 		"configUrl":    str("https://github.com/acme"),
-		"scaleSetName": str("ryzen-linux-x64"),
+		"scaleSetName": str("homelab-linux-x64"),
 		"token":        secret(fromUpstream(str("runner-pat"))),
 	}, false)
 	secretRes := m.find(t, "kubernetes:core/v1:Secret", "-github")
@@ -229,7 +229,7 @@ func TestPoolTakesAGateClaimFromOutputs(t *testing.T) {
 			m, _ := construct(t, "GithubRunnerPool", map[string]property.Value{
 				"poolId":        str("acme"),
 				"configUrl":     str("https://github.com/acme"),
-				"scaleSetName":  str("ryzen-linux-x64"),
+				"scaleSetName":  str("homelab-linux-x64"),
 				"token":         secret(str("runner-pat")),
 				"gateClaim":     property.New(c.claim),
 				"networkPolicy": property.New(map[string]property.Value{}),
@@ -252,7 +252,7 @@ func TestPoolPreviewsWithAnUnknownGateClaim(t *testing.T) {
 			m, _ := construct(t, "GithubRunnerPool", map[string]property.Value{
 				"poolId":        str("acme"),
 				"configUrl":     str("https://github.com/acme"),
-				"scaleSetName":  str("ryzen-linux-x64"),
+				"scaleSetName":  str("homelab-linux-x64"),
 				"token":         str("runner-pat"),
 				"gateClaim":     property.New(map[string]property.Value{field: fromUpstream(property.New(property.Computed))}),
 				"networkPolicy": property.New(map[string]property.Value{}),

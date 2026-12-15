@@ -13,7 +13,7 @@ const testVMImage = "ghcr.io/antimatter-studios/fswth-vm-runner:abc@sha256:" +
 
 func vmPool() PoolArgs {
 	a := basePool()
-	a.ScaleSetName = "ryzen-windows-x64"
+	a.ScaleSetName = "homelab-windows-x64"
 	a.Token = stringInput("t")
 	a.MinRunners, a.MaxRunners = ip(2), ip(2)
 	a.Devices = map[string]string{"devic.es/kvm": "1"}

@@ -58,7 +58,7 @@ func TestADeployRendersTheLiveMaxRunners(t *testing.T) {
 	if got := deployedMaxRunners(t, runPool(t, a)); got != 7 {
 		t.Fatalf("maxRunners %v, want the live 7, not the declared 16", got)
 	}
-	if want := []string{"arc-runners-acme/ryzen-linux-x64"}; len(f.reads) != 1 || f.reads[0] != want[0] {
+	if want := []string{"arc-runners-acme/homelab-linux-x64"}; len(f.reads) != 1 || f.reads[0] != want[0] {
 		t.Fatalf("read %v, want %v: the chart's scale set in the pool's namespace", f.reads, want)
 	}
 }
@@ -90,7 +90,7 @@ func TestAFailedReadStopsTheDeploy(t *testing.T) {
 		_, err := NewPool(ctx, "acme", agentPool())
 		return err
 	}, pulumi.WithMocks("project", "stack", m))
-	if err == nil || !strings.Contains(err.Error(), "connection refused") || !strings.Contains(err.Error(), "arc-runners-acme/ryzen-linux-x64") {
+	if err == nil || !strings.Contains(err.Error(), "connection refused") || !strings.Contains(err.Error(), "arc-runners-acme/homelab-linux-x64") {
 		t.Fatalf("err %v, want the read's failure and the scale set named", err)
 	}
 }
@@ -118,7 +118,7 @@ func TestTheReadUsesThePoolsKubernetesProvider(t *testing.T) {
 	err := pulumi.RunErr(func(ctx *pulumi.Context) error {
 		cluster, err := kubernetes.NewProvider(ctx, "cluster", &kubernetes.ProviderArgs{
 			Kubeconfig: pulumi.ToSecret(pulumi.String("apiVersion: v1\nkind: Config\n")).(pulumi.StringOutput),
-			Context:    pulumi.String("ryzen"),
+			Context:    pulumi.String("homelab"),
 		})
 		if err != nil {
 			return err
@@ -129,7 +129,7 @@ func TestTheReadUsesThePoolsKubernetesProvider(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := kubeAccess{Kubeconfig: "apiVersion: v1\nkind: Config\n", Context: "ryzen"}
+	want := kubeAccess{Kubeconfig: "apiVersion: v1\nkind: Config\n", Context: "homelab"}
 	if len(f.access) != 1 || f.access[0] != want {
 		t.Fatalf("access %+v, want %+v", f.access, want)
 	}
@@ -168,7 +168,7 @@ func TestKubeconfigIsAPathOrContents(t *testing.T) {
 	const kubeconfig = `apiVersion: v1
 kind: Config
 clusters:
-- name: ryzen
+- name: homelab
   cluster: {server: "https://10.0.0.1:6443"}
 - name: other
   cluster: {server: "https://10.0.0.2:6443"}
@@ -176,9 +176,9 @@ users:
 - name: admin
   user: {token: t}
 contexts:
-- name: ryzen
-  context: {cluster: ryzen, user: admin}
-current-context: ryzen
+- name: homelab
+  context: {cluster: homelab, user: admin}
+current-context: homelab
 `
 	path := filepath.Join(t.TempDir(), "config")
 	if err := os.WriteFile(path, []byte(kubeconfig), 0o600); err != nil {

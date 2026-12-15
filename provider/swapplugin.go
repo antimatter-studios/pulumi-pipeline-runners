@@ -13,7 +13,7 @@ import (
 )
 
 // Kubernetes' LimitedSwap gives each container swap in proportion to its memory request, so a runner
-// pod, which requests little and uses a lot, gets little: 128Mi of request on the Ryzen (30.2Gi of
+// pod, which requests little and uses a lot, gets little: 128Mi of request on the homelab (30.2Gi of
 // RAM, 72Gi of swap) is about 305Mi. Pool.swapPerContainer gives every container of the pool's
 // runner pods a fixed amount instead. The pool marks its pods with an annotation, and the
 // Controller's swapPlugin, a containerd NRI plugin on every node (provider/nriswap,

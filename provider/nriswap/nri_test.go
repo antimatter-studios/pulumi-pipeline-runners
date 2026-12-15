@@ -26,7 +26,7 @@ import (
 
 const (
 	gib          = int64(1) << 30
-	limitedSwap  = "319815680" // the kubelet's LimitedSwap share for a 128Mi request on the Ryzen
+	limitedSwap  = "319815680" // the kubelet's LimitedSwap share for a 128Mi request on the homelab
 	oneGiB       = "1073741824"
 	pluginName   = "runner-swap"
 	pluginIndex  = "90"
@@ -180,7 +180,7 @@ func runcSwapMax(t *testing.T, r *rspec.LinuxResources) string {
 }
 
 func runnerPod(annotations map[string]string) *api.PodSandbox {
-	return &api.PodSandbox{Id: "pod-1", Name: "ryzen-runner-abcde", Namespace: "arc-runners-ryzen", Uid: "u1", Annotations: annotations}
+	return &api.PodSandbox{Id: "pod-1", Name: "homelab-runner-abcde", Namespace: "arc-runners-homelab", Uid: "u1", Annotations: annotations}
 }
 
 func container(id string, s *rspec.Spec) *api.Container {
@@ -215,7 +215,7 @@ func TestEveryContainerOfAnAnnotatedPodGetsTheSwap(t *testing.T) {
 		kubelet string
 		want    string
 	}{
-		// The Ryzen's runner: the pod-level 4Gi limit as the container's memory.max.
+		// The homelab's runner: the pod-level 4Gi limit as the container's memory.max.
 		{"runner with the pod's 4Gi limit", annotated, 4 * gib, limitedSwap, oneGiB},
 		{"no memory limit", annotated, 0, limitedSwap, oneGiB},
 		{"kubelet NoSwap", annotated, 4 * gib, "0", oneGiB},

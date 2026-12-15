@@ -32,11 +32,11 @@ func (r *recorder) all() string {
 
 const (
 	gib        = int64(1) << 30
-	kubeletVal = "319815680" // LimitedSwap's share for a 128Mi request on the Ryzen, about 305Mi
+	kubeletVal = "319815680" // LimitedSwap's share for a 128Mi request on the homelab, about 305Mi
 )
 
 func pod(annotations map[string]string) *api.PodSandbox {
-	return &api.PodSandbox{Id: "pod-1", Name: "ryzen-linux-x64-abcde-runner-xyz", Namespace: "arc-runners-ryzen", Annotations: annotations}
+	return &api.PodSandbox{Id: "pod-1", Name: "homelab-linux-x64-abcde-runner-xyz", Namespace: "arc-runners-homelab", Annotations: annotations}
 }
 
 func ctr(limit int64, unified map[string]string) *api.Container {
@@ -93,7 +93,7 @@ func TestCreateSetsTheUnifiedSwap(t *testing.T) {
 	if m := adjust.GetLinux().GetResources().GetMemory(); m != nil {
 		t.Fatalf("memory adjusted: %v", m)
 	}
-	want := "info: create: container runner in pod arc-runners-ryzen/ryzen-linux-x64-abcde-runner-xyz: memory.swap.max " + kubeletVal + " -> 1073741824 bytes (memory limit 4294967296)"
+	want := "info: create: container runner in pod arc-runners-homelab/homelab-linux-x64-abcde-runner-xyz: memory.swap.max " + kubeletVal + " -> 1073741824 bytes (memory limit 4294967296)"
 	if log.all() != want {
 		t.Fatalf("log = %q, want %q", log.all(), want)
 	}
@@ -124,7 +124,7 @@ func TestCreateLeavesOtherPodsAlone(t *testing.T) {
 				t.Fatalf("CreateContainer = %v, %v, %v; want nothing", adjust, updates, err)
 			}
 			if name == "malformed annotation" {
-				if !strings.HasPrefix(log.all(), "warning: create: container runner in pod arc-runners-ryzen/") {
+				if !strings.HasPrefix(log.all(), "warning: create: container runner in pod arc-runners-homelab/") {
 					t.Fatalf("log = %q, want a warning", log.all())
 				}
 			} else if log.all() != "" {
