@@ -70,6 +70,7 @@ class GiteaRunnerPool extends pulumi.ComponentResource {
             resourceInputs["automountServiceAccountToken"] = args?.automountServiceAccountToken;
             resourceInputs["capacity"] = args?.capacity;
             resourceInputs["containerOptions"] = args?.containerOptions;
+            resourceInputs["drainSeconds"] = args?.drainSeconds;
             resourceInputs["engine"] = args?.engine;
             resourceInputs["engineImage"] = args?.engineImage;
             resourceInputs["engineResources"] = args?.engineResources;

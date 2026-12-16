@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- `GiteaRunnerPool.drainSeconds`: a stopping runner lets the jobs it is running finish, for up to
+  this long, before it stops, and the pod's grace period allows it. Pulumi then does not wait for
+  the pool's runners to restart, so a deploy running on a pool can change that pool without killing
+  itself: its runner picks up the change once the deploy has finished. Default 0, as before.
+- `GiteaRunnerPool`'s engine is a native sidecar (an init container with `restartPolicy: Always`): it
+  is up before the runner starts and stops only after the runner has. Every pool's pods roll once.
 - `GateAgent` with `manageMaxRunners` in apply mode may also create and delete AutoscalingRunnerSets in the
   runner namespaces: the `<pool>-now` scale sets runner-gate asks for when the owner starts a queued job at
   once (Start now). The agent deletes only the sets it labelled `runner-gate.antimatter-studios.com/now`.

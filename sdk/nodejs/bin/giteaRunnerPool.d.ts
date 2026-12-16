@@ -38,6 +38,10 @@ export interface GiteaRunnerPoolArgs {
      */
     containerOptions?: string;
     /**
+     * How long a stopping runner lets the jobs it is running finish, taking no new ones, before it is stopped. Default 0: a runner stops at once and its jobs fail. Above 0, Pulumi does not wait for a changed pool's runners to restart, so a deploy running on the pool can change it: its runner restarts with the change once the deploy has finished.
+     */
+    drainSeconds?: number;
+    /**
      * The Docker sidecar jobs run in: podman (default), rootless in the pod's own user namespace, or dind, Docker in a privileged container.
      */
     engine?: string;

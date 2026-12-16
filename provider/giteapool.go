@@ -113,8 +113,14 @@ func NewGiteaRunnerPool(ctx *pulumi.Context, name string, a GiteaRunnerPoolArgs,
 	if giteaPersistentEngine(a) {
 		claims = append(claims, volumeClaim(giteaEngineVolume, orDefault(a.EngineStorageSize, "20Gi"), orDefault(a.EngineStorageClassName, "")))
 	}
+	setMeta := meta(a.ID)
+	if intOr(a.DrainSeconds, 0) > 0 {
+		// A deploy running on this pool and changing it would otherwise wait for its own runner to
+		// restart, which waits for the deploy to finish.
+		setMeta.Annotations = pulumi.StringMap{"pulumi.com/skipAwait": pulumi.String("true")}
+	}
 	set, err := appsv1.NewStatefulSet(ctx, name+"-runner", &appsv1.StatefulSetArgs{
-		Metadata: meta(a.ID),
+		Metadata: setMeta,
 		Spec: &appsv1.StatefulSetSpecArgs{
 			Replicas: pulumi.Int(intOr(a.Replicas, 1)),
 			// A runner that cannot start does not hold back the others.
@@ -253,6 +259,9 @@ func giteaInitContainers(a GiteaRunnerPoolArgs, image string) corev1.ContainerAr
 	}
 }
 
+// giteaStopSeconds is what a draining pod's grace period allows beyond drainSeconds.
+const giteaStopSeconds = 60
+
 // giteaPodSpec is the runner pod: the runner, and the engine sidecar its containers run in.
 func giteaPodSpec(a GiteaRunnerPoolArgs, labels pulumi.StringMap) *corev1.PodSpecArgs {
 	socket := giteaSocketDir + "/docker.sock"
@@ -352,7 +361,15 @@ func giteaPodSpec(a GiteaRunnerPoolArgs, labels pulumi.StringMap) *corev1.PodSpe
 		engine.Env = corev1.EnvVarArray{envVar("DOCKER_TLS_CERTDIR", "")}
 		engine.SecurityContext = &corev1.SecurityContextArgs{Privileged: pulumi.Bool(true)}
 	}
-	spec.Containers = corev1.ContainerArray{runner, engine}
+	// A native sidecar: it starts before the runner and stops after it, so the jobs a stopping runner
+	// lets finish keep their engine.
+	engine.RestartPolicy = pulumi.String("Always")
+	spec.InitContainers = append(spec.InitContainers.(corev1.ContainerArray), engine)
+	spec.Containers = corev1.ContainerArray{runner}
+	if drain := intOr(a.DrainSeconds, 0); drain > 0 {
+		// The runner's shutdown_timeout, and time for it to report its jobs and for the engine to stop.
+		spec.TerminationGracePeriodSeconds = pulumi.Int(drain + giteaStopSeconds)
+	}
 	spec.Volumes = volumes
 	// HARD, as Pool's topologySpread is: soft spreading put four runners on one 4-core node and a
 	// `go test -race` suite timed out. With one node to choose from it constrains nothing.

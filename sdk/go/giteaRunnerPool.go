@@ -50,6 +50,8 @@ type giteaRunnerPoolArgs struct {
 	Capacity *int `pulumi:"capacity"`
 	// Options added to the docker create of every job container, e.g. "--add-host=git:10.0.0.1". Jobs that run on the host are not containers.
 	ContainerOptions *string `pulumi:"containerOptions"`
+	// How long a stopping runner lets the jobs it is running finish, taking no new ones, before it is stopped. Default 0: a runner stops at once and its jobs fail. Above 0, Pulumi does not wait for a changed pool's runners to restart, so a deploy running on the pool can change it: its runner restarts with the change once the deploy has finished.
+	DrainSeconds *int `pulumi:"drainSeconds"`
 	// The Docker sidecar jobs run in: podman (default), rootless in the pod's own user namespace, or dind, Docker in a privileged container.
 	Engine *string `pulumi:"engine"`
 	// The engine sidecar's image, pinned by digest. Default: podman, or docker:dind when engine is dind.
@@ -114,6 +116,8 @@ type GiteaRunnerPoolArgs struct {
 	Capacity *int
 	// Options added to the docker create of every job container, e.g. "--add-host=git:10.0.0.1". Jobs that run on the host are not containers.
 	ContainerOptions *string
+	// How long a stopping runner lets the jobs it is running finish, taking no new ones, before it is stopped. Default 0: a runner stops at once and its jobs fail. Above 0, Pulumi does not wait for a changed pool's runners to restart, so a deploy running on the pool can change it: its runner restarts with the change once the deploy has finished.
+	DrainSeconds *int
 	// The Docker sidecar jobs run in: podman (default), rootless in the pod's own user namespace, or dind, Docker in a privileged container.
 	Engine *string
 	// The engine sidecar's image, pinned by digest. Default: podman, or docker:dind when engine is dind.

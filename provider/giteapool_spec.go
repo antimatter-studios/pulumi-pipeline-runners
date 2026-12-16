@@ -107,6 +107,7 @@ type GiteaRunnerPoolArgs struct {
 	StorageSize      *string `pulumi:"storageSize,optional"`
 
 	UpdatePartition   *int              `pulumi:"updatePartition,optional"`
+	DrainSeconds      *int              `pulumi:"drainSeconds,optional"`
 	PriorityClassName *string           `pulumi:"priorityClassName,optional"`
 	NodeSelector      map[string]string `pulumi:"nodeSelector,optional"`
 	TopologySpread    *bool             `pulumi:"topologySpread,optional"`
@@ -161,6 +162,7 @@ func (a *GiteaRunnerPoolArgs) Annotate(an infer.Annotator) {
 	an.Describe(&a.StorageClassName, "StorageClass of each runner's /data claim, which holds its registration. Default: the cluster's default class. With engine podman it must support idmapped mounts.")
 	an.Describe(&a.StorageSize, "Size of each runner's /data claim. Default 1Gi. Changing a claim's size or class replaces the StatefulSet.")
 	an.Describe(&a.UpdatePartition, "Runners with an ordinal below this keep their old pod spec on a change, e.g. so a deploy running on them is not restarted by itself. Default 0.")
+	an.Describe(&a.DrainSeconds, "How long a stopping runner lets the jobs it is running finish, taking no new ones, before it is stopped. Default 0: a runner stops at once and its jobs fail. Above 0, Pulumi does not wait for a changed pool's runners to restart, so a deploy running on the pool can change it: its runner restarts with the change once the deploy has finished.")
 	an.Describe(&a.PriorityClassName, "The runner pods' PriorityClass, which must exist.")
 	an.Describe(&a.NodeSelector, "Node labels the runner pods require.")
 	an.Describe(&a.TopologySpread, "Spread the pool's runners evenly across the nodes they may run on, hard: a runner that would unbalance them stays Pending. Default true.")
@@ -248,6 +250,9 @@ func checkGiteaPool(a GiteaRunnerPoolArgs) error {
 	if intOr(a.UpdatePartition, 0) < 0 {
 		return fail("updatePartition must not be negative")
 	}
+	if intOr(a.DrainSeconds, 0) < 0 {
+		return fail("drainSeconds must not be negative")
+	}
 	if engine := giteaEngine(a); engine != engineRootless && engine != enginePrivileged {
 		return fail("engine %q must be %s or %s", engine, engineRootless, enginePrivileged)
 	}
@@ -296,6 +301,9 @@ func giteaRunnerConfig(a GiteaRunnerPoolArgs) (string, error) {
 		envs["DOCKER_BUILDKIT"] = "0"
 	}
 	runner := map[string]any{"file": giteaStateFile(a), "labels": labels, "capacity": intOr(a.Capacity, 1)}
+	if drain := intOr(a.DrainSeconds, 0); drain > 0 {
+		runner["shutdown_timeout"] = fmt.Sprintf("%ds", drain)
+	}
 	if len(envs) > 0 {
 		runner["envs"] = envs
 	}
