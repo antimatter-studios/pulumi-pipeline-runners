@@ -80,6 +80,7 @@ func TestCheckGiteaPool(t *testing.T) {
 		"no token":           {func(a *GiteaRunnerPoolArgs) { a.RegistrationToken = nil }, "registrationToken"},
 		"negative replicas":  {func(a *GiteaRunnerPoolArgs) { a.Replicas = ip(-1) }, "replicas"},
 		"negative partition": {func(a *GiteaRunnerPoolArgs) { a.UpdatePartition = ip(-1) }, "updatePartition"},
+		"negative drain":     {func(a *GiteaRunnerPoolArgs) { a.DrainSeconds = ip(-1) }, "drainSeconds"},
 		"unknown engine":     {func(a *GiteaRunnerPoolArgs) { a.Engine = sp("docker") }, "engine"},
 		// Host steps run in the runner image, and Gitea's own has no tools for them.
 		"host label, default image": {func(a *GiteaRunnerPoolArgs) { a.Labels = []string{"linux:host"} }, "image"},
@@ -237,6 +238,15 @@ func mountPath(c map[string]any, volume string) string {
 }
 
 // giteaPod is the pod template of the StatefulSet the component registers, as Kubernetes reads it.
+// giteaContainer is the runner, an ordinary container, or the engine, a native sidecar.
+func giteaContainer(t *testing.T, tpl map[string]any, name string) map[string]any {
+	t.Helper()
+	if name == "engine" {
+		return initContainer(t, tpl, name)
+	}
+	return container(t, tpl, name)
+}
+
 func giteaPod(t *testing.T, a GiteaRunnerPoolArgs) map[string]any {
 	t.Helper()
 	sts := runGiteaPool(t, a).find(t, "kubernetes:apps/v1:StatefulSet", "-runner")
@@ -293,12 +303,12 @@ func TestGiteaPodShowsItsTokenOnlyWhileRegistering(t *testing.T) {
 			t.Errorf("the token must be read from the mounted Secret, not %q", file)
 		}
 		// Jobs run in the runner container (host labels) or control the engine (docker labels).
-		for _, name := range []string{"runner", "engine"} {
-			if mountPath(container(t, tpl, name), "registration-token") != "" {
+		for name, c := range map[string]map[string]any{"runner": container(t, tpl, "runner"), "engine": initContainer(t, tpl, "engine")} {
+			if mountPath(c, "registration-token") != "" {
 				t.Errorf("%v: %s must not see the registration token", labels, name)
 			}
 		}
-		if mountPath(container(t, tpl, "engine"), "data") != "" {
+		if mountPath(initContainer(t, tpl, "engine"), "data") != "" {
 			t.Error("the engine must not see the runner's credential")
 		}
 		if get(t, tpl, "spec", "automountServiceAccountToken") != false {
@@ -345,7 +355,7 @@ func TestGiteaSocketPathIsTheSameInBothContainers(t *testing.T) {
 		a := baseGiteaPool()
 		a.Engine = &engineName
 		tpl := giteaPod(t, a)
-		runner, engine := container(t, tpl, "runner"), container(t, tpl, "engine")
+		runner, engine := container(t, tpl, "runner"), initContainer(t, tpl, "engine")
 		dir := mountPath(runner, "docker-socket")
 		if dir == "" || mountPath(engine, "docker-socket") != dir {
 			t.Errorf("%s: socket directory %q in the runner, %q in the engine", engineName, dir, mountPath(engine, "docker-socket"))
@@ -371,7 +381,7 @@ func allText(t *testing.T, v any) string {
 
 func TestGiteaPodmanEngineIsNotPrivileged(t *testing.T) {
 	tpl := giteaPod(t, baseGiteaPool())
-	engine := container(t, tpl, "engine")
+	engine := initContainer(t, tpl, "engine")
 	if get(t, tpl, "spec", "hostUsers") != false {
 		t.Error("podman runs in the pod's own user namespace")
 	}
@@ -395,7 +405,7 @@ func TestGiteaDindEngine(t *testing.T) {
 	a := baseGiteaPool()
 	a.Engine = sp("dind")
 	tpl := giteaPod(t, a)
-	engine := container(t, tpl, "engine")
+	engine := initContainer(t, tpl, "engine")
 	if get(t, engine, "securityContext", "privileged") != true || engine["image"] != DefaultDindImage || !strings.Contains(DefaultDindImage, "@sha256:") {
 		t.Errorf("engine %v", engine)
 	}
@@ -415,7 +425,7 @@ func TestGiteaDindEngine(t *testing.T) {
 		t.Errorf("engine command %v", engine["command"])
 	}
 	a.EngineImage = sp("docker:custom")
-	if container(t, giteaPod(t, a), "engine")["image"] != "docker:custom" {
+	if initContainer(t, giteaPod(t, a), "engine")["image"] != "docker:custom" {
 		t.Error("engineImage overrides the engine's image")
 	}
 }
@@ -423,7 +433,7 @@ func TestGiteaDindEngine(t *testing.T) {
 func TestGiteaPodResourcesAndScheduling(t *testing.T) {
 	tpl := giteaPod(t, baseGiteaPool())
 	for _, name := range []string{"runner", "engine"} {
-		c := container(t, tpl, name)
+		c := giteaContainer(t, tpl, name)
 		for _, resource := range []string{"cpu", "memory"} {
 			if has(t, c, "resources", "limits", resource) {
 				t.Errorf("%s: no %s limit unless the pool sets one", name, resource)
@@ -445,7 +455,7 @@ func TestGiteaPodResourcesAndScheduling(t *testing.T) {
 	a.PriorityClassName = sp("ci-low")
 	a.NodeSelector = map[string]string{"kubernetes.io/hostname": "ryzen"}
 	tpl = giteaPod(t, a)
-	runner, engine := container(t, tpl, "runner"), container(t, tpl, "engine")
+	runner, engine := container(t, tpl, "runner"), initContainer(t, tpl, "engine")
 	for _, c := range []struct {
 		c    map[string]any
 		path [2]string
@@ -560,7 +570,7 @@ func TestGiteaEngineStorageCanBeEphemeral(t *testing.T) {
 		t.Errorf("engine storage must be a bounded emptyDir: %v", storage)
 	}
 	// The kubelet counts an emptyDir against the pod's ephemeral storage limits.
-	if got := get(t, container(t, tpl, "engine"), "resources", "limits", "ephemeral-storage"); got != "50Gi" {
+	if got := get(t, initContainer(t, tpl, "engine"), "resources", "limits", "ephemeral-storage"); got != "50Gi" {
 		t.Errorf("engine ephemeral limit %v", got)
 	}
 }
@@ -572,7 +582,7 @@ func TestGiteaHostLabelsShareTheWorkspaceWithTheEngine(t *testing.T) {
 	a.Labels, a.Image = []string{"deploy:host"}, sp("registry.example.com/gitea-host:1")
 	a.WorkVolumeSize = sp("30Gi")
 	tpl := giteaPod(t, a)
-	runner, engine := container(t, tpl, "runner"), container(t, tpl, "engine")
+	runner, engine := container(t, tpl, "runner"), initContainer(t, tpl, "engine")
 	if runner["image"] != *a.Image || initContainer(t, tpl, "register")["image"] != *a.Image {
 		t.Error("the pool's image runs the registration and the daemon")
 	}
@@ -663,8 +673,54 @@ func TestGiteaRunnerPool(t *testing.T) {
 		}
 	}
 	pod := obj(template["spec"])
-	if pod["hostUsers"].BoolValue() || !pod.HasValue("hostUsers") || len(pod["containers"].ArrayValue()) != 2 {
+	if pod["hostUsers"].BoolValue() || !pod.HasValue("hostUsers") || len(pod["containers"].ArrayValue()) != 1 {
 		t.Errorf("pod %v", pod)
+	}
+	// Without drainSeconds a runner stops as it always has, and Pulumi waits for the pods to roll.
+	if pod.HasValue("terminationGracePeriodSeconds") || meta.HasValue("annotations") {
+		t.Errorf("pod %v, metadata %v", pod, meta)
+	}
+}
+
+// The engine is a native sidecar, last of the init containers: it is up before the runner starts
+// and stops only after the runner has, so jobs a stopping runner lets finish keep their engine.
+func TestGiteaEngineOutlivesTheRunner(t *testing.T) {
+	for _, engine := range []string{"podman", "dind"} {
+		a := baseGiteaPool()
+		a.Engine = sp(engine)
+		tpl := giteaPod(t, a)
+		inits := get(t, tpl, "spec", "initContainers").([]any)
+		last := inits[len(inits)-1].(map[string]any)
+		if last["name"] != "engine" || last["restartPolicy"] != "Always" {
+			t.Errorf("%s: last init container %v", engine, last)
+		}
+		for _, c := range get(t, tpl, "spec", "containers").([]any) {
+			if c.(map[string]any)["name"] == "engine" {
+				t.Errorf("%s: the engine is also an ordinary container", engine)
+			}
+		}
+	}
+}
+
+// drainSeconds lets a deploy running on the pool change the pool: the runner finishes its job before
+// it stops, the pod allows it the time, and Pulumi does not wait for the runner to restart, which
+// would wait for that same deploy.
+func TestGiteaPoolDrain(t *testing.T) {
+	a := baseGiteaPool()
+	a.DrainSeconds = ip(3600)
+	if got := get(t, giteaConfig(t, a), "runner", "shutdown_timeout"); got != "3600s" {
+		t.Errorf("shutdown_timeout %v", got)
+	}
+	if v, ok := get(t, giteaConfig(t, baseGiteaPool()), "runner").(map[string]any)["shutdown_timeout"]; ok {
+		t.Errorf("shutdown_timeout %v without drainSeconds", v)
+	}
+	sts := runGiteaPool(t, a).find(t, "kubernetes:apps/v1:StatefulSet", "-runner")
+	if obj(obj(sts.inputs["metadata"])["annotations"])["pulumi.com/skipAwait"].StringValue() != "true" {
+		t.Errorf("metadata %v", sts.inputs["metadata"])
+	}
+	pod := obj(obj(obj(sts.inputs["spec"])["template"])["spec"])
+	if pod["terminationGracePeriodSeconds"].NumberValue() != 3600+giteaStopSeconds {
+		t.Errorf("grace period %v", pod["terminationGracePeriodSeconds"])
 	}
 }
 

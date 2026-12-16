@@ -54,6 +54,7 @@ export class GiteaRunnerPool extends pulumi.ComponentResource {
             resourceInputs["automountServiceAccountToken"] = args?.automountServiceAccountToken;
             resourceInputs["capacity"] = args?.capacity;
             resourceInputs["containerOptions"] = args?.containerOptions;
+            resourceInputs["drainSeconds"] = args?.drainSeconds;
             resourceInputs["engine"] = args?.engine;
             resourceInputs["engineImage"] = args?.engineImage;
             resourceInputs["engineResources"] = args?.engineResources;
@@ -110,6 +111,10 @@ export interface GiteaRunnerPoolArgs {
      * Options added to the docker create of every job container, e.g. "--add-host=git:10.0.0.1". Jobs that run on the host are not containers.
      */
     containerOptions?: string;
+    /**
+     * How long a stopping runner lets the jobs it is running finish, taking no new ones, before it is stopped. Default 0: a runner stops at once and its jobs fail. Above 0, Pulumi does not wait for a changed pool's runners to restart, so a deploy running on the pool can change it: its runner restarts with the change once the deploy has finished.
+     */
+    drainSeconds?: number;
     /**
      * The Docker sidecar jobs run in: podman (default), rootless in the pod's own user namespace, or dind, Docker in a privileged container.
      */
