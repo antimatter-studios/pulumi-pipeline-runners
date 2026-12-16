@@ -1011,3 +1011,64 @@ func TestRustupShimCopiesAToolchainOnlyForWhatItLacks(t *testing.T) {
 		}
 	}
 }
+
+// A job that outgrows the engine took the whole engine down on the homelab (2026-12-16): the kernel's
+// group OOM kill and systemd-oomd both kill the container, podman included. The engine's command runs
+// the memory guard, which kills the job's containers first.
+func TestTheEngineRunsItsMemoryGuard(t *testing.T) {
+	cmd := strings.Join(podmanServiceCommand(giteaSocketDir), " ")
+	guard := strings.Index(cmd, podmanConfigDir+"/memory-guard &")
+	if guard < 0 || guard > strings.Index(cmd, "exec podman system service") {
+		t.Fatalf("the engine must start the memory guard in the background before podman: %s", cmd)
+	}
+	if !strings.HasPrefix(podmanFiles(nil, defaultClusterDomain)["memory-guard"], "#!/usr/bin/env python3\n") {
+		t.Fatal("memory-guard runs as an executable from the podman ConfigMap")
+	}
+}
+
+// The guard acts only near the limit and only while the engine is stalled on memory; reclaimable file
+// cache does not count, and an engine with no limit is never touched.
+func TestTheEngineMemoryGuardDecision(t *testing.T) {
+	if _, err := exec.LookPath("python3"); err != nil {
+		t.Skip("python3 is not installed")
+	}
+	script := filepath.Join(t.TempDir(), "memory-guard")
+	if err := os.WriteFile(script, []byte(podmanFiles(nil, defaultClusterDomain)["memory-guard"]), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	const gi = 1 << 30
+	cases := []struct {
+		name                  string
+		max                   string
+		current, inactiveFile int64
+		fullAvg10             string
+		kill                  bool
+	}{
+		{"no limit", "max", 12 * gi, 0, "60.00", false},
+		{"near the limit and stalled", "10737418240", 98 * gi / 10, 0, "43.34", true},
+		{"near the limit, not stalled", "10737418240", 98 * gi / 10, 0, "2.00", false},
+		{"full of reclaimable cache", "10737418240", 10 * gi, 4 * gi, "43.34", false},
+		{"stalled well under the limit", "10737418240", 3 * gi, 0, "43.34", false},
+	}
+	for _, c := range cases {
+		dir := t.TempDir()
+		files := map[string]string{
+			"memory.max":      c.max + "\n",
+			"memory.current":  fmt.Sprintf("%d\n", c.current),
+			"memory.stat":     fmt.Sprintf("anon %d\ninactive_file %d\nactive_file 0\n", c.current-c.inactiveFile, c.inactiveFile),
+			"memory.pressure": "some avg10=" + c.fullAvg10 + " avg60=1.00 avg300=1.00 total=1\nfull avg10=" + c.fullAvg10 + " avg60=1.00 avg300=1.00 total=1\n",
+		}
+		for name, body := range files {
+			if err := os.WriteFile(filepath.Join(dir, name), []byte(body), 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}
+		out, err := exec.Command(script, dir, "--once").CombinedOutput()
+		if err != nil {
+			t.Fatalf("%s: %v: %s", c.name, err, out)
+		}
+		if got := strings.TrimSpace(string(out)) != "ok"; got != c.kill {
+			t.Errorf("%s: kill=%v, want %v (%s)", c.name, got, c.kill, out)
+		}
+	}
+}

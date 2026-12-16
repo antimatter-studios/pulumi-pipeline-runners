@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- `GiteaRunnerPool`'s engine runs a memory guard: when the job's working set (less reclaimable file cache)
+  reaches 90% of the engine's memory limit while the engine is stalled on memory (PSI full avg10 ≥ 10%),
+  it kills the job's containers. Before, a job that outgrew the engine took the engine down with it: the
+  kubelet's memory.oom.group kill and systemd-oomd's pressure kill both take podman too, and the runner
+  then failed every job it picked up during the restart with "Cannot connect to the Docker daemon"
+  (homelab, 2026-12-16). Every pool's pods roll once (a new file in the podman ConfigMap).
+
 - `GiteaRunnerPool.drainSeconds`: a stopping runner lets the jobs it is running finish, for up to
   this long, before it stops, and the pod's grace period allows it. Pulumi then does not wait for
   the pool's runners to restart, so a deploy running on a pool can change that pool without killing
