@@ -112,6 +112,75 @@ for top in sys.argv[1:]:
             pass  # none set, or a filesystem without ACLs
 `
 
+// engineMemoryGuardScript keeps a job that outgrows the engine from taking the engine down with it.
+//
+// The engine's memory limit covers podman and every container of the job (cgroups are disabled in
+// the user namespace, so a job has no cgroup of its own). At the limit two things killed the whole
+// engine on the homelab (2026-12-16, an iOS simulator job): the kubelet sets memory.oom.group on the
+// container, so the kernel's OOM kill took podman, conmon and catatonit along with the job; and while
+// the engine thrashed just under the limit, systemd-oomd killed the container for memory pressure.
+// The runner kept taking jobs while the engine restarted, and those failed at once with "Cannot
+// connect to the Docker daemon".
+//
+// So the engine watches its own cgroup. When the working set (memory.current less inactive file
+// cache, as the kubelet counts it) is within 10% of memory.max and its tasks are stalled on memory
+// (memory.pressure full avg10 of 10% or more), it kills the job's containers. The job fails, saying
+// why on the engine's log; the engine and the runner stay up for the next job. With no limit, it
+// does nothing. Arguments for tests: the cgroup directory, and --once to decide one time and print it.
+const engineMemoryGuardScript = `#!/usr/bin/env python3
+import os
+import subprocess
+import sys
+import time
+
+CGROUP = sys.argv[1] if len(sys.argv) > 1 and not sys.argv[1].startswith("--") else "/sys/fs/cgroup"
+ONCE = "--once" in sys.argv
+NEAR = 0.90       # share of memory.max the working set must reach
+STALL = 10.0      # memory.pressure "full avg10", in percent
+
+
+def read(name):
+    with open(os.path.join(CGROUP, name)) as f:
+        return f.read()
+
+
+def over_limit():
+    """Returns a reason to kill the job's containers, or None."""
+    limit = read("memory.max").strip()
+    if limit == "max":
+        return None
+    limit = int(limit)
+    stat = dict(line.split() for line in read("memory.stat").splitlines() if line.strip())
+    working = int(read("memory.current").strip()) - int(stat.get("inactive_file", 0))
+    full = 0.0
+    for line in read("memory.pressure").splitlines():
+        if line.startswith("full "):
+            full = float(dict(f.split("=") for f in line.split()[1:])["avg10"])
+    if working >= NEAR * limit and full >= STALL:
+        return "working set %d MiB of the engine's %d MiB, stalled on memory %.0f%% of the time" % (
+            working >> 20, limit >> 20, full)
+    return None
+
+
+if ONCE:
+    print(over_limit() or "ok")
+    sys.exit(0)
+while True:
+    time.sleep(2)
+    try:
+        reason = over_limit()
+    except (OSError, ValueError, KeyError):
+        continue
+    if not reason:
+        continue
+    ids = subprocess.run(["podman", "ps", "-q"], capture_output=True, text=True).stdout.split()
+    print("engine memory guard: %s; killing the job's containers (%s) so the engine survives" % (
+        reason, " ".join(ids) or "none"), file=sys.stderr, flush=True)
+    if ids:
+        subprocess.run(["podman", "kill", "--signal", "KILL"] + ids, capture_output=True)
+    time.sleep(10)  # let the kill land and memory drain before looking again
+`
+
 // podmanDefaultSeccomp is the seccomp profile the podman image gives every container.
 const podmanDefaultSeccomp = "/usr/share/containers/seccomp.json"
 
@@ -298,7 +367,7 @@ func poolHookSteps(a PoolArgs) hookSteps {
 }
 
 func podmanFiles(mirror *PoolRegistryMirror, clusterDomain string) map[string]string {
-	files := map[string]string{"storage.conf": podmanStorageConf, "containers.conf": podmanContainersConf, "crun": crunWrapper, "strip-default-acls": stripDefaultACLsScript, "seccomp-allow-pgetevents": podmanSeccompScript}
+	files := map[string]string{"storage.conf": podmanStorageConf, "containers.conf": podmanContainersConf, "crun": crunWrapper, "strip-default-acls": stripDefaultACLsScript, "seccomp-allow-pgetevents": podmanSeccompScript, "memory-guard": engineMemoryGuardScript}
 	if mirror != nil {
 		// checkPool has refused a pool whose upstreams are not registry hosts.
 		if conf, err := registryMirrorConf(*mirror, clusterDomain); err == nil {
@@ -319,10 +388,12 @@ var podmanCapabilities = []string{"SYS_ADMIN", "NET_ADMIN", "SYS_PTRACE"}
 func podmanServiceCommand(socketDir string) []string {
 	socket := socketDir + "/docker.sock"
 	// The seccomp profile containers.conf names is written first (podmanSeccompStep): without it podman
-	// starts no container at all.
+	// starts no container at all. The memory guard (engineMemoryGuardScript) kills a job that outgrows
+	// the engine before the kernel or systemd-oomd kills the engine.
 	return []string{"/usr/libexec/podman/catatonit", "--", "sh", "-c",
 		podmanSeccompStep() +
 			"(until [ -S " + socket + " ]; do sleep 0.2; done; chmod 666 " + socket + ") & " +
+			podmanConfigDir + "/memory-guard & " +
 			"(while sleep 2; do for c in $(podman ps -q --filter health=starting --filter health=unhealthy --filter health=healthy); do podman healthcheck run \"$c\" >/dev/null 2>&1; done; done) & " +
 			"exec podman system service --time=0 unix://" + socket}
 }
