@@ -89,6 +89,7 @@ type GiteaRunnerPoolArgs struct {
 
 	Capacity         *int    `pulumi:"capacity,optional"`
 	ContainerOptions *string `pulumi:"containerOptions,optional"`
+	ContainerNetwork *string `pulumi:"containerNetwork,optional"`
 
 	Engine      *string `pulumi:"engine,optional"`
 	Image       *string `pulumi:"image,optional"`
@@ -147,6 +148,7 @@ func (a *GiteaRunnerPoolArgs) Annotate(an infer.Annotator) {
 	an.Describe(&a.RegistrationToken, "A runner registration token for the scope: POST <instanceUrl>/api/v1/repos/{owner}/{repo}/actions/runners/registration-token for a repository; /api/v1/orgs/{org}, /api/v1/user (asked as that user) or /api/v1/admin in place of /api/v1/repos/{owner}/{repo} for the other scopes. One token registers any number of runners. Read only when a runner registers.")
 	an.Describe(&a.Capacity, "Jobs each runner takes at once. Default 1. Jobs of one runner share its container, engine and disk.")
 	an.Describe(&a.ContainerOptions, "Options added to the docker create of every job container, e.g. \"--add-host=git:10.0.0.1\". Jobs that run on the host are not containers.")
+	an.Describe(&a.ContainerNetwork, "The network every job container joins. Default: a new network per job. host puts job containers in the engine's own network namespace, which is the pod's, under its NetworkPolicy: with the rootless podman engine that skips pasta, the user-space proxy a job network's traffic otherwise goes through, which is CPU-bound and fell to under 1 MB/s on a busy node. Job services are then reached on localhost.")
 	an.Describe(&a.Labels, "The labels workflows name in runs-on. <name>:docker://<image> runs the job in a container of that image in the engine; <name>:host, or a bare <name>, runs its steps in the runner container, which needs image. Default: ubuntu-latest, ubuntu-24.04 and ubuntu-22.04 as containers of Gitea's runner-images.")
 	an.Describe(&a.Replicas, "Runners. Default 1. With capacity, the pool takes replicas times capacity jobs at once.")
 	an.Describe(&a.Engine, "The Docker sidecar jobs run in: podman (default), rootless in the pod's own user namespace, or dind, Docker in a privileged container.")
@@ -308,8 +310,15 @@ func giteaRunnerConfig(a GiteaRunnerPoolArgs) (string, error) {
 		runner["envs"] = envs
 	}
 	config := map[string]any{"runner": runner}
+	container := map[string]any{}
 	if options := orDefault(a.ContainerOptions, ""); options != "" {
-		config["container"] = map[string]any{"options": options}
+		container["options"] = options
+	}
+	if network := orDefault(a.ContainerNetwork, ""); network != "" {
+		container["network"] = network
+	}
+	if len(container) > 0 {
+		config["container"] = container
 	}
 	if giteaHostJobs(a) {
 		// On the volume the engine shares, so `docker run -v "$PWD":/src` finds the checkout.

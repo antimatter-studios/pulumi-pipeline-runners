@@ -134,6 +134,23 @@ func TestGiteaRunnerConfigCapacityAndContainerOptions(t *testing.T) {
 	}
 }
 
+func TestGiteaRunnerConfigContainerNetwork(t *testing.T) {
+	if has(t, giteaConfig(t, baseGiteaPool()), "container", "network") {
+		t.Error("no container network unless the pool sets one: the runner makes one per job")
+	}
+	a := baseGiteaPool()
+	a.ContainerNetwork = sp("host")
+	config := giteaConfig(t, a)
+	if get(t, config, "container", "network") != "host" || has(t, config, "container", "options") {
+		t.Errorf("config %v", config)
+	}
+	a.ContainerOptions = sp("--add-host=git:10.0.0.1")
+	config = giteaConfig(t, a)
+	if get(t, config, "container", "network") != "host" || get(t, config, "container", "options") != *a.ContainerOptions {
+		t.Errorf("config %v", config)
+	}
+}
+
 func giteaConfig(t *testing.T, a GiteaRunnerPoolArgs) map[string]any {
 	t.Helper()
 	raw, err := giteaRunnerConfig(a)

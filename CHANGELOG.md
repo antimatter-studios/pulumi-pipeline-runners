@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- `GiteaRunnerPool.containerNetwork`: the network every job container joins (act_runner's `container.network`).
+  `host` puts job containers in the pod's own network namespace. With the rootless podman engine a job network's
+  traffic otherwise goes through pasta, a single user-space proxy that is CPU-bound: on a busy homelab node
+  (2026-12-20) job containers downloaded at 0.5-1 MB/s while the pod itself did 42 MB/s, so checkouts and package
+  downloads overran their jobs' time limits. Default unset, as before. Setting it changes the runner ConfigMap, so
+  that pool's pods roll once.
+
 - `GiteaRunnerPool`'s engine runs a memory guard: when the job's working set (less reclaimable file cache)
   reaches 90% of the engine's memory limit while the engine is stalled on memory (PSI full avg10 ≥ 10%),
   it kills the job's containers. Before, a job that outgrew the engine took the engine down with it: the
