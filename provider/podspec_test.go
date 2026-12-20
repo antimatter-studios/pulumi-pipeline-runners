@@ -1026,6 +1026,19 @@ func TestTheEngineRunsItsMemoryGuard(t *testing.T) {
 	}
 }
 
+// A runner stopped mid-job leaves the job's network behind, and on persistent engine storage they piled
+// up. The engine prunes unused networks when it starts, before podman serves any job.
+func TestTheEnginePrunesLeftoverNetworksBeforeServing(t *testing.T) {
+	cmd := strings.Join(podmanServiceCommand(giteaSocketDir), " ")
+	prune := strings.Index(cmd, "podman network prune --force")
+	if prune < 0 || prune > strings.Index(cmd, "exec podman system service") {
+		t.Fatalf("the engine must prune leftover networks before podman serves jobs: %s", cmd)
+	}
+	if !strings.Contains(cmd[prune:], "|| echo") {
+		t.Fatalf("a failed prune must not stop the engine from starting: %s", cmd)
+	}
+}
+
 // The guard acts only near the limit and only while the engine is stalled on memory; reclaimable file
 // cache does not count, and an engine with no limit is never touched.
 func TestTheEngineMemoryGuardDecision(t *testing.T) {

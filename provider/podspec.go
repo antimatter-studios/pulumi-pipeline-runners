@@ -389,9 +389,12 @@ func podmanServiceCommand(socketDir string) []string {
 	socket := socketDir + "/docker.sock"
 	// The seccomp profile containers.conf names is written first (podmanSeccompStep): without it podman
 	// starts no container at all. The memory guard (engineMemoryGuardScript) kills a job that outgrows
-	// the engine before the kernel or systemd-oomd kills the engine.
+	// the engine before the kernel or systemd-oomd kills the engine. A job's network outlives a runner
+	// that stops mid-job, and on persistent engine storage those networks piled up (about 20 per runner
+	// on the homelab, 2026-12-20); no job runs before podman starts, so pruning then removes only those.
 	return []string{"/usr/libexec/podman/catatonit", "--", "sh", "-c",
 		podmanSeccompStep() +
+			"podman network prune --force >/dev/null || echo 'podman network prune failed: old job networks remain' >&2; " +
 			"(until [ -S " + socket + " ]; do sleep 0.2; done; chmod 666 " + socket + ") & " +
 			podmanConfigDir + "/memory-guard & " +
 			"(while sleep 2; do for c in $(podman ps -q --filter health=starting --filter health=unhealthy --filter health=healthy); do podman healthcheck run \"$c\" >/dev/null 2>&1; done; done) & " +
