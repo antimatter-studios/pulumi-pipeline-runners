@@ -53,6 +53,7 @@ export class GiteaRunnerPool extends pulumi.ComponentResource {
             }
             resourceInputs["automountServiceAccountToken"] = args?.automountServiceAccountToken;
             resourceInputs["capacity"] = args?.capacity;
+            resourceInputs["containerNetwork"] = args?.containerNetwork;
             resourceInputs["containerOptions"] = args?.containerOptions;
             resourceInputs["drainSeconds"] = args?.drainSeconds;
             resourceInputs["engine"] = args?.engine;
@@ -107,6 +108,10 @@ export interface GiteaRunnerPoolArgs {
      * Jobs each runner takes at once. Default 1. Jobs of one runner share its container, engine and disk.
      */
     capacity?: number;
+    /**
+     * The network every job container joins. Default: a new network per job. host puts job containers in the engine's own network namespace, which is the pod's, under its NetworkPolicy: with the rootless podman engine that skips pasta, the user-space proxy a job network's traffic otherwise goes through, which is CPU-bound and fell to under 1 MB/s on a busy node. Job services are then reached on localhost.
+     */
+    containerNetwork?: string;
     /**
      * Options added to the docker create of every job container, e.g. "--add-host=git:10.0.0.1". Jobs that run on the host are not containers.
      */
