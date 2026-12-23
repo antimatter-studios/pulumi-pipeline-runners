@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- `GiteaRunnerPool.fetchTimeoutSeconds` and `reportCloseTimeoutSeconds`: the runner's `fetch_timeout` and
+  `report_close_timeout`. Gitea gives a job to the runner before it answers; when a slow Gitea answers after the
+  runner's 5 seconds, the job is in progress with no runner working on it, and the runner's log says nothing.
+  Default unset, as before. Setting one changes the runner ConfigMap, so that pool's pods roll once.
+
 - `GiteaRunnerPool.containerNetwork`: the network every job container joins (act_runner's `container.network`).
   `host` puts job containers in the pod's own network namespace. With the rootless podman engine a job network's
   traffic otherwise goes through pasta, a single user-space proxy that is CPU-bound: on a busy homelab node

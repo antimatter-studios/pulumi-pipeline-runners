@@ -91,6 +91,9 @@ type GiteaRunnerPoolArgs struct {
 	ContainerOptions *string `pulumi:"containerOptions,optional"`
 	ContainerNetwork *string `pulumi:"containerNetwork,optional"`
 
+	FetchTimeoutSeconds       *int `pulumi:"fetchTimeoutSeconds,optional"`
+	ReportCloseTimeoutSeconds *int `pulumi:"reportCloseTimeoutSeconds,optional"`
+
 	Engine      *string `pulumi:"engine,optional"`
 	Image       *string `pulumi:"image,optional"`
 	EngineImage *string `pulumi:"engineImage,optional"`
@@ -149,6 +152,8 @@ func (a *GiteaRunnerPoolArgs) Annotate(an infer.Annotator) {
 	an.Describe(&a.Capacity, "Jobs each runner takes at once. Default 1. Jobs of one runner share its container, engine and disk.")
 	an.Describe(&a.ContainerOptions, "Options added to the docker create of every job container, e.g. \"--add-host=git:10.0.0.1\". Jobs that run on the host are not containers.")
 	an.Describe(&a.ContainerNetwork, "The network every job container joins. Default: a new network per job. host puts job containers in the engine's own network namespace, which is the pod's, under its NetworkPolicy: with the rootless podman engine that skips pasta, the user-space proxy a job network's traffic otherwise goes through, which is CPU-bound and fell to under 1 MB/s on a busy node. Job services are then reached on localhost.")
+	an.Describe(&a.FetchTimeoutSeconds, "How long the runner waits for Gitea's answer when it asks for a job, in seconds. Default 5, the runner's own. Gitea gives the job away before it answers: an answer slower than this is dropped without a word in the log, and the job stays in progress with no runner working on it until Gitea gives it up. Set it well above the slowest answer of a busy Gitea; an idle Gitea answers at once either way.")
+	an.Describe(&a.ReportCloseTimeoutSeconds, "How long one attempt to deliver a finished job's log and result may take, in seconds. Default 10, the runner's own. The runner retries for three times as long, for the log and the result each, then drops them without a word in the log, and the job stays in progress until Gitea gives it up.")
 	an.Describe(&a.Labels, "The labels workflows name in runs-on. <name>:docker://<image> runs the job in a container of that image in the engine; <name>:host, or a bare <name>, runs its steps in the runner container, which needs image. Default: ubuntu-latest, ubuntu-24.04 and ubuntu-22.04 as containers of Gitea's runner-images.")
 	an.Describe(&a.Replicas, "Runners. Default 1. With capacity, the pool takes replicas times capacity jobs at once.")
 	an.Describe(&a.Engine, "The Docker sidecar jobs run in: podman (default), rootless in the pod's own user namespace, or dind, Docker in a privileged container.")
@@ -266,6 +271,9 @@ func checkGiteaPool(a GiteaRunnerPoolArgs) error {
 	if giteaHostJobs(a) && orDefault(a.Image, "") == "" {
 		return fail("host labels run jobs in the runner container, so give image: one with the tools they need, gitea-runner and tini")
 	}
+	if intOr(a.FetchTimeoutSeconds, 1) < 1 || intOr(a.ReportCloseTimeoutSeconds, 1) < 1 {
+		return fail("fetchTimeoutSeconds and reportCloseTimeoutSeconds must be at least 1: the runner reads 0 as its default")
+	}
 	if _, ok := a.Env["DOCKER_HOST"]; ok {
 		return fail("env must not set DOCKER_HOST, which is the engine's socket")
 	}
@@ -305,6 +313,11 @@ func giteaRunnerConfig(a GiteaRunnerPoolArgs) (string, error) {
 	runner := map[string]any{"file": giteaStateFile(a), "labels": labels, "capacity": intOr(a.Capacity, 1)}
 	if drain := intOr(a.DrainSeconds, 0); drain > 0 {
 		runner["shutdown_timeout"] = fmt.Sprintf("%ds", drain)
+	}
+	for key, seconds := range map[string]*int{"fetch_timeout": a.FetchTimeoutSeconds, "report_close_timeout": a.ReportCloseTimeoutSeconds} {
+		if seconds != nil {
+			runner[key] = fmt.Sprintf("%ds", *seconds)
+		}
 	}
 	if len(envs) > 0 {
 		runner["envs"] = envs

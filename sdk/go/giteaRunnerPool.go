@@ -66,6 +66,8 @@ type giteaRunnerPoolArgs struct {
 	EngineStorageSize *string `pulumi:"engineStorageSize"`
 	// Every job's default environment. DOCKER_HOST is the runner's own and is refused.
 	Env map[string]string `pulumi:"env"`
+	// How long the runner waits for Gitea's answer when it asks for a job, in seconds. Default 5, the runner's own. Gitea gives the job away before it answers: an answer slower than this is dropped without a word in the log, and the job stays in progress with no runner working on it until Gitea gives it up. Set it well above the slowest answer of a busy Gitea; an idle Gitea answers at once either way.
+	FetchTimeoutSeconds *int `pulumi:"fetchTimeoutSeconds"`
 	// The runner container's image, pinned by digest. Default: Gitea's runner. Required with host labels: an image with the tools jobs need, plus gitea-runner and tini on its PATH.
 	Image *string `pulumi:"image"`
 	// The Gitea instance the runners connect to, e.g. https://git.example.com, or its in-cluster Service.
@@ -90,6 +92,8 @@ type giteaRunnerPoolArgs struct {
 	Replicas *int `pulumi:"replicas"`
 	// The repository's name, without its owner. Only for scope repo.
 	Repo *string `pulumi:"repo"`
+	// How long one attempt to deliver a finished job's log and result may take, in seconds. Default 10, the runner's own. The runner retries for three times as long, for the log and the result each, then drops them without a word in the log, and the job stays in progress until Gitea gives it up.
+	ReportCloseTimeoutSeconds *int `pulumi:"reportCloseTimeoutSeconds"`
 	// The runner container's CPU and memory, which is where host jobs run. No limits unless set.
 	RunnerResources *GiteaContainerResources `pulumi:"runnerResources"`
 	// The runner container's ephemeral storage limit, which holds the actions cache. Default 10Gi.
@@ -134,6 +138,8 @@ type GiteaRunnerPoolArgs struct {
 	EngineStorageSize *string
 	// Every job's default environment. DOCKER_HOST is the runner's own and is refused.
 	Env map[string]string
+	// How long the runner waits for Gitea's answer when it asks for a job, in seconds. Default 5, the runner's own. Gitea gives the job away before it answers: an answer slower than this is dropped without a word in the log, and the job stays in progress with no runner working on it until Gitea gives it up. Set it well above the slowest answer of a busy Gitea; an idle Gitea answers at once either way.
+	FetchTimeoutSeconds *int
 	// The runner container's image, pinned by digest. Default: Gitea's runner. Required with host labels: an image with the tools jobs need, plus gitea-runner and tini on its PATH.
 	Image *string
 	// The Gitea instance the runners connect to, e.g. https://git.example.com, or its in-cluster Service.
@@ -158,6 +164,8 @@ type GiteaRunnerPoolArgs struct {
 	Replicas *int
 	// The repository's name, without its owner. Only for scope repo.
 	Repo *string
+	// How long one attempt to deliver a finished job's log and result may take, in seconds. Default 10, the runner's own. The runner retries for three times as long, for the log and the result each, then drops them without a word in the log, and the job stays in progress until Gitea gives it up.
+	ReportCloseTimeoutSeconds *int
 	// The runner container's CPU and memory, which is where host jobs run. No limits unless set.
 	RunnerResources *GiteaContainerResourcesArgs
 	// The runner container's ephemeral storage limit, which holds the actions cache. Default 10Gi.
