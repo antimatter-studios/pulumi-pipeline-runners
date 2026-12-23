@@ -151,6 +151,24 @@ func TestGiteaRunnerConfigContainerNetwork(t *testing.T) {
 	}
 }
 
+func TestGiteaRunnerConfigTimeouts(t *testing.T) {
+	config := giteaConfig(t, baseGiteaPool())
+	if has(t, config, "runner", "fetch_timeout") || has(t, config, "runner", "report_close_timeout") {
+		t.Errorf("no timeouts unless the pool sets them: config %v", config)
+	}
+	a := baseGiteaPool()
+	fetch, report, zero := 60, 90, 0
+	a.FetchTimeoutSeconds, a.ReportCloseTimeoutSeconds = &fetch, &report
+	config = giteaConfig(t, a)
+	if get(t, config, "runner", "fetch_timeout") != "60s" || get(t, config, "runner", "report_close_timeout") != "90s" {
+		t.Errorf("config %v", config)
+	}
+	a.FetchTimeoutSeconds = &zero
+	if checkGiteaPool(a) == nil {
+		t.Error("0 seconds is accepted, and the runner reads it as its default")
+	}
+}
+
 func giteaConfig(t *testing.T, a GiteaRunnerPoolArgs) map[string]any {
 	t.Helper()
 	raw, err := giteaRunnerConfig(a)

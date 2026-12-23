@@ -78,6 +78,7 @@ class GiteaRunnerPool extends pulumi.ComponentResource {
             resourceInputs["engineStorageClassName"] = args?.engineStorageClassName;
             resourceInputs["engineStorageSize"] = args?.engineStorageSize;
             resourceInputs["env"] = args?.env;
+            resourceInputs["fetchTimeoutSeconds"] = args?.fetchTimeoutSeconds;
             resourceInputs["image"] = args?.image;
             resourceInputs["instanceUrl"] = args?.instanceUrl;
             resourceInputs["labels"] = args?.labels;
@@ -90,6 +91,7 @@ class GiteaRunnerPool extends pulumi.ComponentResource {
             resourceInputs["registrationToken"] = args?.registrationToken ? pulumi.secret(args.registrationToken) : undefined;
             resourceInputs["replicas"] = args?.replicas;
             resourceInputs["repo"] = args?.repo;
+            resourceInputs["reportCloseTimeoutSeconds"] = args?.reportCloseTimeoutSeconds;
             resourceInputs["runnerResources"] = args?.runnerResources;
             resourceInputs["runnerStorageLimit"] = args?.runnerStorageLimit;
             resourceInputs["scope"] = args?.scope;

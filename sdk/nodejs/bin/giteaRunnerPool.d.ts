@@ -72,6 +72,10 @@ export interface GiteaRunnerPoolArgs {
         [key: string]: string;
     };
     /**
+     * How long the runner waits for Gitea's answer when it asks for a job, in seconds. Default 5, the runner's own. Gitea gives the job away before it answers: an answer slower than this is dropped without a word in the log, and the job stays in progress with no runner working on it until Gitea gives it up. Set it well above the slowest answer of a busy Gitea; an idle Gitea answers at once either way.
+     */
+    fetchTimeoutSeconds?: number;
+    /**
      * The runner container's image, pinned by digest. Default: Gitea's runner. Required with host labels: an image with the tools jobs need, plus gitea-runner and tini on its PATH.
      */
     image?: string;
@@ -121,6 +125,10 @@ export interface GiteaRunnerPoolArgs {
      * The repository's name, without its owner. Only for scope repo.
      */
     repo?: string;
+    /**
+     * How long one attempt to deliver a finished job's log and result may take, in seconds. Default 10, the runner's own. The runner retries for three times as long, for the log and the result each, then drops them without a word in the log, and the job stays in progress until Gitea gives it up.
+     */
+    reportCloseTimeoutSeconds?: number;
     /**
      * The runner container's CPU and memory, which is where host jobs run. No limits unless set.
      */
