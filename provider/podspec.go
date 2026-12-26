@@ -126,9 +126,18 @@ for top in sys.argv[1:]:
 // cache, as the kubelet counts it) is within 10% of memory.max and its tasks are stalled on memory
 // (memory.pressure full avg10 of 10% or more), it kills the job's containers. The job fails, saying
 // why on the engine's log; the engine and the runner stay up for the next job. With no limit, it
-// does nothing. Arguments for tests: the cgroup directory, and --once to decide one time and print it.
+// does nothing.
+//
+// A cancelled job can leave containers running (what it started itself, or a job container that ignored
+// SIGTERM). On the homelab they filled the engine and the next job was killed for it (2026-12-26). So
+// the containers from before the newest job go first, and that job only if memory is still short after.
+//
+// Arguments for tests: the cgroup directory, --once to decide one time and print it, and --victims to
+// print which containers of podman's JSON on stdin go first.
 const engineMemoryGuardScript = `#!/usr/bin/env python3
+import json
 import os
+import re
 import subprocess
 import sys
 import time
@@ -162,6 +171,29 @@ def over_limit():
     return None
 
 
+
+
+def victims(containers):
+    """The containers from before the newest job, or all of them when there are none (or no job is known by name)."""
+    def job(container):
+        for name in container.get("Names") or []:
+            found = re.search(r"-TASK-(\d+)-", name)
+            if found:
+                return int(found.group(1))
+        return None
+    jobs = [container for container in containers if job(container) is not None]
+    if jobs:
+        newest = max(job(container) for container in jobs)
+        since = min(container["Created"] for container in jobs if job(container) == newest)
+        old = [c["Id"] for c in containers if c["Created"] < since and job(c) != newest]
+        if old:
+            return old, True
+    return [container["Id"] for container in containers], False
+
+
+if "--victims" in sys.argv:
+    print(" ".join(victims(json.load(sys.stdin))[0]))
+    sys.exit(0)
 if ONCE:
     print(over_limit() or "ok")
     sys.exit(0)
@@ -173,9 +205,13 @@ while True:
         continue
     if not reason:
         continue
-    ids = subprocess.run(["podman", "ps", "-q"], capture_output=True, text=True).stdout.split()
-    print("engine memory guard: %s; killing the job's containers (%s) so the engine survives" % (
-        reason, " ".join(ids) or "none"), file=sys.stderr, flush=True)
+    try:
+        ids, old = victims(json.loads(subprocess.run(["podman", "ps", "--format", "json"], capture_output=True, text=True).stdout))
+    except (ValueError, KeyError, TypeError):
+        ids, old = subprocess.run(["podman", "ps", "-q"], capture_output=True, text=True).stdout.split(), False
+    print("engine memory guard: %s; killing %s (%s) so the engine survives" % (
+        reason, "what an earlier job left running" if old else "the job's containers",
+        " ".join(i[:12] for i in ids) or "none"), file=sys.stderr, flush=True)
     if ids:
         subprocess.run(["podman", "kill", "--signal", "KILL"] + ids, capture_output=True)
     time.sleep(10)  # let the kill land and memory drain before looking again
