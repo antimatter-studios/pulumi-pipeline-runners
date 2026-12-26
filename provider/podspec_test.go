@@ -1085,3 +1085,38 @@ func TestTheEngineMemoryGuardDecision(t *testing.T) {
 		}
 	}
 }
+
+// What a cancelled job left running goes before the job that is running now; service containers of the
+// running job, which start before its job container, are not taken for leftovers.
+func TestTheEngineMemoryGuardKillsLeftoversFirst(t *testing.T) {
+	if _, err := exec.LookPath("python3"); err != nil {
+		t.Skip("python3 is not installed")
+	}
+	script := filepath.Join(t.TempDir(), "memory-guard")
+	if err := os.WriteFile(script, []byte(podmanFiles(nil, defaultClusterDomain)["memory-guard"]), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	c := func(id string, created int, name string) string {
+		return fmt.Sprintf(`{"Id":%q,"Created":%d,"Names":[%q]}`, id, created, name)
+	}
+	oldJob, oldChild := c("oldjob", 10, "GITEA-ACTIONS-TASK-7-JOB-smoke"), c("oldchild", 11, "smoke-site")
+	service, job, child := c("service", 20, "GITEA-ACTIONS-TASK-8-JOB-e2e-db"), c("job", 21, "GITEA-ACTIONS-TASK-8-JOB-e2e"), c("child", 22, "compose-web")
+	cases := []struct{ name, containers, want string }{
+		{"leftovers of an earlier job", oldJob + "," + oldChild + "," + service + "," + job + "," + child, "oldjob oldchild"},
+		{"only what the earlier job started is left", oldChild + "," + service + "," + job + "," + child, "oldchild"},
+		{"only the running job", service + "," + job + "," + child, "service job child"},
+		{"no job known by name", c("a", 1, "x") + "," + c("b", 2, "y"), "a b"},
+		{"nothing", "", ""},
+	}
+	for _, c := range cases {
+		cmd := exec.Command(script, "--victims")
+		cmd.Stdin = strings.NewReader("[" + c.containers + "]")
+		out, err := cmd.CombinedOutput()
+		if err != nil {
+			t.Fatalf("%s: %v: %s", c.name, err, out)
+		}
+		if got := strings.TrimSpace(string(out)); got != c.want {
+			t.Errorf("%s: kills %q first, want %q", c.name, got, c.want)
+		}
+	}
+}

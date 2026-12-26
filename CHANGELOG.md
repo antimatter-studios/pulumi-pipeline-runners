@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- `GiteaRunnerPool`: when the podman engine runs out of memory, its guard first kills the containers an earlier job left
+  running (a cancelled job can leave some), and the running job only if memory is still short. It killed both. The
+  engine's ConfigMap changes, so the pools' pods roll once.
+
 - `GiteaRunnerPool.fetchTimeoutSeconds` and `reportCloseTimeoutSeconds`: the runner's `fetch_timeout` and
   `report_close_timeout`. Gitea gives a job to the runner before it answers; when a slow Gitea answers after the
   runner's 5 seconds, the job is in progress with no runner working on it, and the runner's log says nothing.
