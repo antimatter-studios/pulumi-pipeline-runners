@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- `GiteaRunnerPool`: the podman engine removes the images that newer ones replaced, when it starts and once a day after
+  that. Each repository keeps its three newest tags; untagged build layers go after three days. A persistent engine store
+  kept every version of every image, 1,200 to 1,400 per runner (2026-12-28). The engine's command changes, so the pools'
+  pods roll once.
+
 - `GiteaRunnerPool`: the podman engine removes the volumes that stopped or cancelled jobs left behind when it starts, as
   it already does with their networks. On persistent engine storage each one keeps its job's whole workspace: 15 to 35 GB
   per runner after two weeks (2026-12-28). The engine's command changes, so the pools' pods roll once.

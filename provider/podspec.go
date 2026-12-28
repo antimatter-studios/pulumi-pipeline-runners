@@ -420,6 +420,19 @@ var podmanCapabilities = []string{"SYS_ADMIN", "NET_ADMIN", "SYS_PTRACE"}
 // jobVolumePrefix starts the name of every volume the runner makes for a job.
 const jobVolumePrefix = "GITEA-ACTIONS-TASK-"
 
+// podmanOldImagesStep removes, once a day and first when the engine starts, the images that newer ones replaced: of each
+// repository all tags but the newest three, and untagged build layers older than three days that no kept image needs. A
+// persistent engine store kept every version of every image its jobs had built or pulled: 1,200 to 1,400 per runner on the
+// homelab (2026-12-28), about 140 of them versions of one website. Nothing is removed by age alone, because an image that
+// every job uses would then be pulled again each day. An image in use refuses, and stays until the next day.
+func podmanOldImagesStep() string {
+	return "(while :; do " +
+		"podman images --sort created --format '{{.Repository}} {{.Tag}}' | awk '$1 != \"<none>\" && $2 != \"<none>\" && seen[$1]++ >= 3 {print $1 \":\" $2}' | " +
+		"while read -r image; do podman rmi \"$image\" >/dev/null 2>&1 || echo \"old image $image remains\" >&2; done; " +
+		"podman image prune --force --filter until=72h >/dev/null || echo 'podman image prune failed: old build layers remain' >&2; " +
+		"sleep 86400; done) & "
+}
+
 // podmanServiceCommand serves podman's Docker-compatible API on <socketDir>/docker.sock. catatonit
 // reaps the DNS server and other daemons podman leaves behind. podman schedules health checks with
 // systemd timers, and there is no systemd here, so without the loop a services: container stays
@@ -439,6 +452,7 @@ func podmanServiceCommand(socketDir string) []string {
 			"podman network prune --force >/dev/null || echo 'podman network prune failed: old job networks remain' >&2; " +
 			"old=$(podman volume ls -q --filter dangling=true --filter name=" + jobVolumePrefix + ") || echo 'podman volume ls failed: old job volumes remain' >&2; " +
 			"(for v in $old; do podman volume rm \"$v\" >/dev/null || echo \"old job volume $v remains\" >&2; done) & " +
+			podmanOldImagesStep() +
 			"(until [ -S " + socket + " ]; do sleep 0.2; done; chmod 666 " + socket + ") & " +
 			podmanConfigDir + "/memory-guard & " +
 			"(while sleep 2; do for c in $(podman ps -q --filter health=starting --filter health=unhealthy --filter health=healthy); do podman healthcheck run \"$c\" >/dev/null 2>&1; done; done) & " +
