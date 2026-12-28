@@ -1051,7 +1051,7 @@ func TestTheEngineRemovesLeftoverJobVolumes(t *testing.T) {
 		t.Fatal(err)
 	}
 	cmd := strings.Join(podmanServiceCommand(giteaSocketDir), " ")
-	from, to := strings.Index(cmd, "old=$("), strings.Index(cmd, "(until [ -S")
+	from, to := strings.Index(cmd, "old=$("), strings.Index(cmd, podmanOldImagesStep())
 	if from < 0 || to < from || to > strings.Index(cmd, "exec podman system service") {
 		t.Fatalf("the engine must list leftover job volumes before podman serves jobs: %s", cmd)
 	}
@@ -1064,6 +1064,36 @@ func TestTheEngineRemovesLeftoverJobVolumes(t *testing.T) {
 	said, _ := os.ReadFile(log)
 	if !strings.HasSuffix(string(said), "volume rm GITEA-ACTIONS-TASK-1-JOB-a\nvolume rm GITEA-ACTIONS-TASK-2-JOB-b-env\n") {
 		t.Fatalf("each leftover is removed: %s", said)
+	}
+}
+
+// A persistent store keeps every version of every image. The step runs here with a stand-in podman: of each repository the three
+// newest tags stay, an image in use stops nothing, and untagged layers go only when they are old.
+func TestTheEngineRemovesReplacedImages(t *testing.T) {
+	dir := t.TempDir()
+	log := filepath.Join(dir, "log")
+	fake := "#!/bin/sh\necho \"$*\" >> " + log + "\ncase \"$1\" in\n" +
+		"images) printf 'example/web 5\\n<none> <none>\\nexample/web 4\\nexample/tools 1\\nexample/web 3\\nexample/web <none>\\nexample/web 2\\nexample/web 1\\n';;\n" +
+		"rmi) [ \"$2\" != example/web:2 ];;\nesac\n"
+	for name, body := range map[string]string{"podman": fake, "sleep": "#!/bin/sh\nkill $PPID\n"} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(body), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	step := podmanOldImagesStep()
+	if cmd := strings.Join(podmanServiceCommand(giteaSocketDir), " "); !strings.Contains(cmd, step) {
+		t.Fatalf("the engine does not run the step: %s", cmd)
+	}
+	run := exec.Command("sh", "-c", step+" wait")
+	run.Env = append(os.Environ(), "PATH="+dir+":"+os.Getenv("PATH"))
+	out, _ := run.CombinedOutput()
+	if !strings.Contains(string(out), "old image example/web:2 remains") {
+		t.Fatalf("an image that stays is not said: %s", out)
+	}
+	said, _ := os.ReadFile(log)
+	want := "images --sort created --format {{.Repository}} {{.Tag}}\nrmi example/web:2\nrmi example/web:1\nimage prune --force --filter until=72h\n"
+	if string(said) != want {
+		t.Fatalf("got %s, want %s", said, want)
 	}
 }
 
