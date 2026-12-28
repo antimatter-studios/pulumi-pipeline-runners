@@ -439,7 +439,8 @@ yet: prove the one you mean to use on a pool before moving real jobs to it.**
 **`docker://` labels (default).** `ubuntu-latest:docker://<image>` runs each job in a container of
 that image, started through the Docker socket of the sidecar. Each StatefulSet ordinal keeps the
 sidecar's images on its own volume (`engineStorageSize`, default 20Gi), so a restart pulls nothing
-again. Nothing prunes that volume: run `docker system prune` from a scheduled workflow, or delete
+again. When a podman engine starts it removes the networks and volumes that stopped or cancelled jobs
+left behind. Nothing prunes images: run `docker system prune` from a scheduled workflow, or delete
 the claim when it fills. `persistentEngineStorage: false` uses an `emptyDir` instead.
 
 **`:host` labels.** `linux:host`, or a bare `linux`, runs the steps in the runner container. The

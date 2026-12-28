@@ -417,6 +417,9 @@ func podmanFiles(mirror *PoolRegistryMirror, clusterDomain string) map[string]st
 // SYS_PTRACE: docker exec and health checks open a container process's namespaces.
 var podmanCapabilities = []string{"SYS_ADMIN", "NET_ADMIN", "SYS_PTRACE"}
 
+// jobVolumePrefix starts the name of every volume the runner makes for a job.
+const jobVolumePrefix = "GITEA-ACTIONS-TASK-"
+
 // podmanServiceCommand serves podman's Docker-compatible API on <socketDir>/docker.sock. catatonit
 // reaps the DNS server and other daemons podman leaves behind. podman schedules health checks with
 // systemd timers, and there is no systemd here, so without the loop a services: container stays
@@ -428,9 +431,14 @@ func podmanServiceCommand(socketDir string) []string {
 	// the engine before the kernel or systemd-oomd kills the engine. A job's network outlives a runner
 	// that stops mid-job, and on persistent engine storage those networks piled up (about 20 per runner
 	// on the homelab, 2026-12-20); no job runs before podman starts, so pruning then removes only those.
+	// The same job leaves its volumes, workspace included: 15 to 35 GB per runner on the homelab
+	// (2026-12-28). They are listed before podman serves a job, so none of a new job's is among them, and
+	// removed one by one behind the start, because that many files can take minutes. act-toolcache stays.
 	return []string{"/usr/libexec/podman/catatonit", "--", "sh", "-c",
 		podmanSeccompStep() +
 			"podman network prune --force >/dev/null || echo 'podman network prune failed: old job networks remain' >&2; " +
+			"old=$(podman volume ls -q --filter dangling=true --filter name=" + jobVolumePrefix + ") || echo 'podman volume ls failed: old job volumes remain' >&2; " +
+			"(for v in $old; do podman volume rm \"$v\" >/dev/null || echo \"old job volume $v remains\" >&2; done) & " +
 			"(until [ -S " + socket + " ]; do sleep 0.2; done; chmod 666 " + socket + ") & " +
 			podmanConfigDir + "/memory-guard & " +
 			"(while sleep 2; do for c in $(podman ps -q --filter health=starting --filter health=unhealthy --filter health=healthy); do podman healthcheck run \"$c\" >/dev/null 2>&1; done; done) & " +
