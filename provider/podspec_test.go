@@ -1039,6 +1039,34 @@ func TestTheEnginePrunesLeftoverNetworksBeforeServing(t *testing.T) {
 	}
 }
 
+// A stopped or cancelled job's volumes stay behind as well. The start command runs here with a stand-in podman: only the
+// unused volumes of jobs go, they are listed before podman serves, and one that cannot be removed stops nothing.
+func TestTheEngineRemovesLeftoverJobVolumes(t *testing.T) {
+	dir := t.TempDir()
+	log := filepath.Join(dir, "log")
+	fake := "#!/bin/sh\necho \"$*\" >> " + log + "\ncase \"$*\" in\n" +
+		"\"volume ls -q --filter dangling=true --filter name=GITEA-ACTIONS-TASK-\") printf 'GITEA-ACTIONS-TASK-1-JOB-a\\nGITEA-ACTIONS-TASK-2-JOB-b-env\\n';;\n" +
+		"\"volume rm GITEA-ACTIONS-TASK-1-JOB-a\") exit 1;;\nesac\n"
+	if err := os.WriteFile(filepath.Join(dir, "podman"), []byte(fake), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	cmd := strings.Join(podmanServiceCommand(giteaSocketDir), " ")
+	from, to := strings.Index(cmd, "old=$("), strings.Index(cmd, "(until [ -S")
+	if from < 0 || to < from || to > strings.Index(cmd, "exec podman system service") {
+		t.Fatalf("the engine must list leftover job volumes before podman serves jobs: %s", cmd)
+	}
+	run := exec.Command("sh", "-ec", cmd[from:to]+" wait")
+	run.Env = append(os.Environ(), "PATH="+dir+":"+os.Getenv("PATH"))
+	out, err := run.CombinedOutput()
+	if err != nil || !strings.Contains(string(out), "old job volume GITEA-ACTIONS-TASK-1-JOB-a remains") {
+		t.Fatalf("a volume that stays is said and stops nothing: %v %s", err, out)
+	}
+	said, _ := os.ReadFile(log)
+	if !strings.HasSuffix(string(said), "volume rm GITEA-ACTIONS-TASK-1-JOB-a\nvolume rm GITEA-ACTIONS-TASK-2-JOB-b-env\n") {
+		t.Fatalf("each leftover is removed: %s", said)
+	}
+}
+
 // The guard acts only near the limit and only while the engine is stalled on memory; reclaimable file
 // cache does not count, and an engine with no limit is never touched.
 func TestTheEngineMemoryGuardDecision(t *testing.T) {

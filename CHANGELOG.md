@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- `GiteaRunnerPool`: the podman engine removes the volumes that stopped or cancelled jobs left behind when it starts, as
+  it already does with their networks. On persistent engine storage each one keeps its job's whole workspace: 15 to 35 GB
+  per runner after two weeks (2026-12-28). The engine's command changes, so the pools' pods roll once.
+
 - `GiteaRunnerPool`: when the podman engine runs out of memory, its guard first kills the containers an earlier job left
   running (a cancelled job can leave some), and the running job only if memory is still short. It killed both. The
   engine's ConfigMap changes, so the pools' pods roll once.
