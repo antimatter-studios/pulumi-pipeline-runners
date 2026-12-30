@@ -369,7 +369,7 @@ func TestGiteaRunnerWaitsForTheEngineThenRunsTheDaemon(t *testing.T) {
 		!strings.Contains(probe, `podman --remote --url unix:///run/engine/docker.sock version`) {
 		t.Errorf("startup probe must check runner access to the live API: %s", probe)
 	}
-	command := script(t, engine)
+	command := allText(t, engine["command"])
 	guard := strings.Index(command, podmanConfigDir+"/"+giteaPodmanStartupFile+" || exit 1;")
 	if guard < 0 || guard > strings.Index(command, "exec podman system service") {
 		t.Fatalf("the API must only start after a successful container check: %s", command)
