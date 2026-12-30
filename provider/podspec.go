@@ -417,9 +417,6 @@ func podmanFiles(mirror *PoolRegistryMirror, clusterDomain string) map[string]st
 // SYS_PTRACE: docker exec and health checks open a container process's namespaces.
 var podmanCapabilities = []string{"SYS_ADMIN", "NET_ADMIN", "SYS_PTRACE"}
 
-// jobVolumePrefix starts the name of every volume the runner makes for a job.
-const jobVolumePrefix = "GITEA-ACTIONS-TASK-"
-
 // podmanOldImagesStep removes, once a day and first when the engine starts, the images that newer ones replaced: of each
 // repository all tags but the newest three, and untagged build layers older than three days that no kept image needs. A
 // persistent engine store kept every version of every image its jobs had built or pulled: 1,200 to 1,400 per runner on the
@@ -448,9 +445,11 @@ func podmanServiceCommand(socketDir string) []string {
 	// (2026-12-28). They are listed before podman serves a job, so none of a new job's is among them, and
 	// removed one by one behind the start, because that many files can take minutes. act-toolcache stays.
 	return []string{"/usr/libexec/podman/catatonit", "--", "sh", "-c",
-		podmanSeccompStep() +
+		"rm -f -- " + socket + " || exit 1; " +
+			podmanSeccompStep() +
+			podmanConfigDir + "/" + giteaPodmanStartupFile + " || exit 1; " +
 			"podman network prune --force >/dev/null || echo 'podman network prune failed: old job networks remain' >&2; " +
-			"old=$(podman volume ls -q --filter dangling=true --filter name=" + jobVolumePrefix + ") || echo 'podman volume ls failed: old job volumes remain' >&2; " +
+			"old=$(podman volume ls -q --filter dangling=true --filter 'name=" + giteaTaskNameFilter + "') || echo 'podman volume ls failed: old job volumes remain' >&2; " +
 			"(for v in $old; do podman volume rm \"$v\" >/dev/null || echo \"old job volume $v remains\" >&2; done) & " +
 			podmanOldImagesStep() +
 			"(until [ -S " + socket + " ]; do sleep 0.2; done; chmod 666 " + socket + ") & " +
