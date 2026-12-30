@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- `GiteaRunnerPool`: the Podman engine restores missing directories for its recorded local volumes and removes
+  leftover runner task containers at startup. The runner waits until Podman has run a small local container and
+  its socket accepts requests. The check needs no image pull. Podman pools roll once.
+
 - `GiteaRunnerPool`: the podman engine removes the images that newer ones replaced, when it starts and once a day after
   that. Each repository keeps its three newest tags; untagged build layers go after three days. A persistent engine store
   kept every version of every image, 1,200 to 1,400 per runner (2026-12-28). The engine's command changes, so the pools'

@@ -1045,7 +1045,7 @@ func TestTheEngineRemovesLeftoverJobVolumes(t *testing.T) {
 	dir := t.TempDir()
 	log := filepath.Join(dir, "log")
 	fake := "#!/bin/sh\necho \"$*\" >> " + log + "\ncase \"$*\" in\n" +
-		"\"volume ls -q --filter dangling=true --filter name=GITEA-ACTIONS-TASK-\") printf 'GITEA-ACTIONS-TASK-1-JOB-a\\nGITEA-ACTIONS-TASK-2-JOB-b-env\\n';;\n" +
+		"\"volume ls -q --filter dangling=true --filter name=^GITEA-ACTIONS-TASK-[0-9]+-\") printf 'GITEA-ACTIONS-TASK-1-JOB-a\\nGITEA-ACTIONS-TASK-2-JOB-b-env\\n';;\n" +
 		"\"volume rm GITEA-ACTIONS-TASK-1-JOB-a\") exit 1;;\nesac\n"
 	if err := os.WriteFile(filepath.Join(dir, "podman"), []byte(fake), 0o755); err != nil {
 		t.Fatal(err)

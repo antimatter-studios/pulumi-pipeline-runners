@@ -89,16 +89,18 @@ func NewGiteaRunnerPool(ctx *pulumi.Context, name string, a GiteaRunnerPoolArgs,
 	checksum := sha256.New()
 	checksum.Write([]byte(config))
 	if giteaEngine(a) == engineRootless {
+		files := podmanFiles(nil, "")
+		files[giteaPodmanStartupFile] = giteaPodmanStartup
 		podman, err := corev1.NewConfigMap(ctx, name+"-podman", &corev1.ConfigMapArgs{
 			Metadata: meta(giteaPodmanMap),
-			Data:     pulumi.ToStringMap(podmanFiles(nil, "")),
+			Data:     pulumi.ToStringMap(files),
 		}, child, inNS)
 		if err != nil {
 			return nil, err
 		}
 		deps = append(deps, podman)
 		// envList is in name order, so the checksum is stable.
-		for _, e := range envList(podmanFiles(nil, "")) {
+		for _, e := range envList(files) {
 			checksum.Write([]byte(e.(map[string]any)["value"].(string)))
 		}
 	}
@@ -309,11 +311,9 @@ func giteaPodSpec(a GiteaRunnerPoolArgs, labels pulumi.StringMap) *corev1.PodSpe
 			&corev1.VolumeArgs{Name: pulumi.String("tmp"), EmptyDir: &corev1.EmptyDirVolumeSourceArgs{}})
 	}
 	runner := &corev1.ContainerArgs{
-		Name:  pulumi.String("runner"),
-		Image: pulumi.String(image),
-		// The daemon refuses to start without the engine, so wait for its socket first.
-		Command: pulumi.ToStringArray([]string{"sh", "-c",
-			"for i in $(seq 1 120); do [ -S " + socket + " ] && break; sleep 0.5; done; exec tini -- gitea-runner daemon --config " + giteaConfigFile}),
+		Name:         pulumi.String("runner"),
+		Image:        pulumi.String(image),
+		Command:      pulumi.ToStringArray([]string{"tini", "--", "gitea-runner", "daemon", "--config", giteaConfigFile}),
 		WorkingDir:   pulumi.String(giteaDataDir),
 		Env:          corev1.EnvVarArray{envVar("DOCKER_HOST", "unix://"+socket)},
 		Resources:    giteaResources(a.RunnerResources, "100m", "256Mi", orDefault(a.RunnerStorageLimit, "10Gi")),
@@ -334,6 +334,16 @@ func giteaPodSpec(a GiteaRunnerPoolArgs, labels pulumi.StringMap) *corev1.PodSpe
 		spec.HostUsers = pulumi.Bool(false)
 		engine.Image = pulumi.String(orDefault(a.EngineImage, DefaultGiteaPodmanImage))
 		engine.Command = pulumi.ToStringArray(podmanServiceCommand(giteaSocketDir))
+		// Kubernetes waits for a native sidecar's startup probe before starting the runner.
+		// The API is only served after the local container check. Verify the socket is usable
+		// by the runner too, including a runner image that runs as a non-root user.
+		engine.StartupProbe = &corev1.ProbeArgs{
+			Exec: &corev1.ExecActionArgs{Command: pulumi.ToStringArray([]string{"sh", "-ec",
+				"test \"$(stat -c %a " + socket + ")\" = 666 && podman --remote --url unix://" + socket + " version >/dev/null"})},
+			PeriodSeconds:    pulumi.Int(2),
+			TimeoutSeconds:   pulumi.Int(5),
+			FailureThreshold: pulumi.Int(90),
+		}
 		env := corev1.EnvVarArray{}
 		for _, e := range podmanEnv() {
 			env = append(env, envVar(e[0], e[1]))
@@ -353,6 +363,9 @@ func giteaPodSpec(a GiteaRunnerPoolArgs, labels pulumi.StringMap) *corev1.PodSpe
 			ConfigMap: &corev1.ConfigMapVolumeSourceArgs{Name: pulumi.String(giteaPodmanMap), DefaultMode: pulumi.Int(0o555)}})
 	} else {
 		engine.Image = pulumi.String(orDefault(a.EngineImage, DefaultDindImage))
+		// The Docker sidecar does not use the Podman startup probe.
+		runner.Command = pulumi.ToStringArray([]string{"sh", "-c",
+			"for i in $(seq 1 120); do [ -S " + socket + " ] && break; sleep 0.5; done; exec tini -- gitea-runner daemon --config " + giteaConfigFile})
 		// The socket only: no TCP listener, so no TLS certificates either. dockerd gives its socket to
 		// root and the docker group; a runner image that is not root needs it too, as podman's does.
 		engine.Command = pulumi.ToStringArray([]string{"sh", "-c",

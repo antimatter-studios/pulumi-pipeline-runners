@@ -356,10 +356,23 @@ func TestGiteaPodShowsItsTokenOnlyWhileRegistering(t *testing.T) {
 }
 
 func TestGiteaRunnerWaitsForTheEngineThenRunsTheDaemon(t *testing.T) {
-	runner := container(t, giteaPod(t, baseGiteaPool()), "runner")
-	command := script(t, runner)
-	if !strings.Contains(command, "[ -S /run/engine/docker.sock ]") || !strings.HasSuffix(command, `exec tini -- gitea-runner daemon --config /etc/gitea-runner/config.yaml`) {
-		t.Errorf("runner command %q", command)
+	tpl := giteaPod(t, baseGiteaPool())
+	runner, engine := container(t, tpl, "runner"), initContainer(t, tpl, "engine")
+	if got := strings.TrimSpace(allText(t, runner["command"])); got != "tini -- gitea-runner daemon --config /etc/gitea-runner/config.yaml" {
+		t.Errorf("runner command %q", got)
+	}
+	if engine["restartPolicy"] != "Always" {
+		t.Fatal("the engine's startup probe must gate the runner as a native sidecar")
+	}
+	probe := allText(t, get(t, engine, "startupProbe", "exec", "command"))
+	if !strings.Contains(probe, `stat -c %a /run/engine/docker.sock`) ||
+		!strings.Contains(probe, `podman --remote --url unix:///run/engine/docker.sock version`) {
+		t.Errorf("startup probe must check runner access to the live API: %s", probe)
+	}
+	command := script(t, engine)
+	guard := strings.Index(command, podmanConfigDir+"/"+giteaPodmanStartupFile+" || exit 1;")
+	if guard < 0 || guard > strings.Index(command, "exec podman system service") {
+		t.Fatalf("the API must only start after a successful container check: %s", command)
 	}
 	if mountPath(runner, "data") != "/data" || runner["workingDir"] != "/data" {
 		t.Error("the daemon reads the registration from the persistent volume")
@@ -669,6 +682,10 @@ func TestGiteaRunnerPool(t *testing.T) {
 	}
 	if m.count("kubernetes:core/v1:ConfigMap") != 2 {
 		t.Fatal("want the runner's config and podman's")
+	}
+	podman := m.find(t, "kubernetes:core/v1:ConfigMap", "-podman")
+	if got := obj(podman.inputs["data"])[giteaPodmanStartupFile].StringValue(); got != giteaPodmanStartup {
+		t.Error("the Podman ConfigMap must supply the engine's startup script")
 	}
 
 	sts := m.find(t, "kubernetes:apps/v1:StatefulSet", "-runner")
